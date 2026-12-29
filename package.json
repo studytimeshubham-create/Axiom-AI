@@ -1,0 +1,21 @@
+{
+  "name": "axiom-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Axiom AI — Offline-first desktop billing, Khata, GST & AI accounting suite for Indian MSMEs",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "postinstall": "node scripts/ensure-electron.mjs",
+    "dev": "npm --workspace=@axiom/desktop run dev",
+    "build": "npm --workspace=@axiom/desktop run build",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

@@ -1,0 +1,47 @@
+import { Moon, ShieldCheck, Sun } from 'lucide-react';
+import { useUiStore } from '../../store/uiStore';
+import { NAV_DESTINATIONS } from './NavigationRail';
+
+export function TopAppBar() {
+  const { activeRoute, themeMode, toggleThemeMode } = useUiStore();
+  const current = NAV_DESTINATIONS.find((d) => d.id === activeRoute);
+
+  return (
+    <header className="flex h-16 shrink-0 items-center justify-between border-b border-outline-variant bg-surface px-6">
+      <div className="flex items-center gap-3">
+        <h1 className="text-xl font-semibold tracking-tight text-on-surface">
+          {current?.label ?? 'Axiom AI'}
+        </h1>
+        <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-xs font-medium text-on-primary-container">
+          Slice 1 · Foundation
+        </span>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <div className="hidden items-center gap-1.5 rounded-full bg-receivable-container px-3 py-1 text-xs font-medium text-receivable sm:flex">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          <span>Offline-First Local DB</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={toggleThemeMode}
+          aria-label={`Switch to ${themeMode === 'light' ? 'dark' : 'light'} theme`}
+          className="flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container-low px-3.5 py-1.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          {themeMode === 'light' ? (
+            <>
+              <Moon className="h-4 w-4 text-primary" />
+              <span>Dark Mode</span>
+            </>
+          ) : (
+            <>
+              <Sun className="h-4 w-4 text-primary" />
+              <span>Light Mode</span>
+            </>
+          )}
+        </button>
+      </div>
+    </header>
+  );
+}

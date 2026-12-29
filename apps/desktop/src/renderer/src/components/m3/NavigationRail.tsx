@@ -1,0 +1,194 @@
+import type { ComponentType } from 'react';
+import * as Tooltip from '@radix-ui/react-tooltip';
+import {
+  BookOpen,
+  FileSpreadsheet,
+  HardDrive,
+  LayoutDashboard,
+  Menu,
+  Package,
+  ReceiptIndianRupee,
+  ScanText,
+  Settings,
+  ShoppingBag,
+} from 'lucide-react';
+import type { AppRouteId } from '@axiom/shared/ipc';
+import { useUiStore } from '../../store/uiStore';
+
+interface NavDestination {
+  id: AppRouteId;
+  label: string;
+  shortLabel: string;
+  icon: ComponentType<{ className?: string }>;
+  sliceBadge?: string;
+}
+
+export const NAV_DESTINATIONS: NavDestination[] = [
+  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
+  { id: 'billing', label: 'Sales Billing', shortLabel: 'Billing', icon: ReceiptIndianRupee, sliceBadge: 'S4' },
+  { id: 'parties', label: 'Parties (Khata)', shortLabel: 'Khata', icon: BookOpen, sliceBadge: 'S3' },
+  { id: 'purchases', label: 'Purchases & PO', shortLabel: 'Purchases', icon: ShoppingBag, sliceBadge: 'S6' },
+  { id: 'inventory', label: 'Inventory', shortLabel: 'Stock', icon: Package, sliceBadge: 'S2' },
+  { id: 'ocr-queue', label: 'OCR Queue', shortLabel: 'OCR', icon: ScanText, sliceBadge: 'S12' },
+  { id: 'gst-reports', label: 'GST & Reports', shortLabel: 'GST', icon: FileSpreadsheet, sliceBadge: 'S7' },
+  { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
+];
+
+function AxiomMark() {
+  return (
+    <svg
+      width="32"
+      height="32"
+      viewBox="0 0 64 64"
+      aria-hidden="true"
+      className="shrink-0 rounded-lg shadow-xs"
+    >
+      <rect x="0" y="0" width="64" height="64" rx="12" fill="#4F96F7" />
+      <path
+        fill="#0A215C"
+        d="M17.66 33.5L26.75 11L37.25 11L53 50L43.25 50L32 22.14L27.41 33.5ZM11 50L15.24 39.5L32.56 39.5L36.8 50Z"
+      />
+    </svg>
+  );
+}
+
+export function NavigationRail() {
+  const { activeRoute, setActiveRoute, navExpanded, toggleNavExpanded } = useUiStore();
+
+  return (
+    <Tooltip.Provider delayDuration={250}>
+      <aside
+        aria-label="Primary navigation"
+        className={`flex h-full shrink-0 flex-col border-r border-outline-variant bg-surface-container-low transition-[width] duration-200 ${
+          navExpanded ? 'w-60' : 'w-[84px]'
+        }`}
+      >
+        {/* Top brand + rail toggle */}
+        <div className="flex h-16 items-center gap-3 px-4">
+          <button
+            type="button"
+            onClick={toggleNavExpanded}
+            aria-label={navExpanded ? 'Collapse navigation rail' : 'Expand navigation rail'}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-highest focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          {navExpanded && (
+            <div className="flex items-center gap-2.5 overflow-hidden">
+              <AxiomMark />
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold tracking-tight text-on-surface">
+                  Axiom AI
+                </div>
+                <div className="truncate text-[11px] text-on-surface-variant">
+                  MSME Billing &amp; Khata
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {!navExpanded && (
+          <div className="mb-2 flex justify-center">
+            <AxiomMark />
+          </div>
+        )}
+
+        {/* Destinations */}
+        <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-2">
+          {NAV_DESTINATIONS.map((dest) => {
+            const Icon = dest.icon;
+            const isActive = activeRoute === dest.id;
+
+            const button = (
+              <button
+                key={dest.id}
+                type="button"
+                onClick={() => setActiveRoute(dest.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={
+                  navExpanded
+                    ? `group flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+                        isActive
+                          ? 'bg-secondary-container text-on-secondary-container'
+                          : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
+                      }`
+                    : `group flex w-full flex-col items-center gap-1 rounded-2xl px-1 py-1.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-primary`
+                }
+              >
+                {navExpanded ? (
+                  <>
+                    <Icon className="h-5 w-5 shrink-0" />
+                    <span className="flex-1 truncate text-left">{dest.label}</span>
+                    {dest.sliceBadge && (
+                      <span className="rounded-full bg-surface-container-highest px-2 py-0.5 text-[10px] font-medium text-on-surface-variant">
+                        {dest.sliceBadge}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
+                        isActive
+                          ? 'bg-secondary-container text-on-secondary-container'
+                          : 'text-on-surface-variant group-hover:bg-surface-container-high group-hover:text-on-surface'
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span
+                      className={`text-[11px] leading-tight ${
+                        isActive ? 'font-semibold text-on-surface' : 'font-medium text-on-surface-variant'
+                      }`}
+                    >
+                      {dest.shortLabel}
+                    </span>
+                  </>
+                )}
+              </button>
+            );
+
+            if (navExpanded) {
+              return button;
+            }
+
+            return (
+              <Tooltip.Root key={dest.id}>
+                <Tooltip.Trigger asChild>{button}</Tooltip.Trigger>
+                <Tooltip.Portal>
+                  <Tooltip.Content
+                    side="right"
+                    sideOffset={8}
+                    className="z-50 rounded-lg bg-on-surface px-2.5 py-1.5 text-xs font-medium text-surface shadow-md"
+                  >
+                    {dest.label}
+                    {dest.sliceBadge ? ` (Slice ${dest.sliceBadge.slice(1)})` : ''}
+                  </Tooltip.Content>
+                </Tooltip.Portal>
+              </Tooltip.Root>
+            );
+          })}
+        </nav>
+
+        {/* Bottom Offline-First Status Pill */}
+        <div className="border-t border-outline-variant p-3">
+          <div
+            className={`flex items-center rounded-xl bg-surface-container-high text-xs text-on-surface-variant ${
+              navExpanded ? 'gap-2.5 px-3 py-2' : 'justify-center p-2'
+            }`}
+            title="Offline-First: Local SQLite WAL + Local Blob Fallback"
+          >
+            <HardDrive className="h-4 w-4 shrink-0 text-receivable" />
+            {navExpanded && (
+              <div className="min-w-0">
+                <div className="truncate font-medium text-on-surface">Offline Ready</div>
+                <div className="truncate text-[11px]">Local SQLite WAL</div>
+              </div>
+            )}
+          </div>
+        </div>
+      </aside>
+    </Tooltip.Provider>
+  );
+}

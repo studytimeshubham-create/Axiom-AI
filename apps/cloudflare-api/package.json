@@ -1,0 +1,11 @@
+{
+  "name": "@axiom/cloudflare-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Workers + D1 + KV sync & auth backend for Axiom AI (implemented in Slice 9)",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  }
+}
