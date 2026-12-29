@@ -1,13 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Database,
   FolderArchive,
   Languages,
+  Package,
   Palette,
   RefreshCw,
   Shield,
+  Store,
 } from 'lucide-react';
+import { formatPaiseToInr, getIndianFinancialYear, getStateNameByCode } from '@axiom/shared';
 import { useUiStore } from '../../store/uiStore';
 
 const inrFormatter = new Intl.NumberFormat('en-IN', {
@@ -17,44 +22,117 @@ const inrFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export function DashboardView() {
-  const { themeMode } = useUiStore();
+  const { themeMode, setActiveRoute } = useUiStore();
   const { data: health, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['system', 'health'],
     queryFn: () => window.axiom.system.getHealth(),
   });
 
-  const requireIsBlocked = typeof (window as unknown as Record<string, unknown>)['require'] === 'undefined';
+  const { data: workspace } = useQuery({
+    queryKey: ['workspace'],
+    queryFn: () => window.axiom.workspace.get(),
+  });
+
+  const { data: invSummary } = useQuery({
+    queryKey: ['inventory', 'summary'],
+    queryFn: () => window.axiom.inventory.getSummary(),
+    enabled: Boolean(workspace),
+  });
+
+  const requireIsBlocked =
+    typeof (window as unknown as Record<string, unknown>)['require'] === 'undefined';
   const bridgeActive = typeof window.axiom?.system?.getHealth === 'function';
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
-      {/* Hero Banner */}
+      {/* Business Banner */}
       <section className="rounded-3xl bg-primary-container p-6 text-on-primary-container">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-xs font-semibold tracking-wider uppercase opacity-80">
-              Axiom AI Desktop · Slice 1 Verification
-            </p>
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase opacity-80">
+              <Store className="h-3.5 w-3.5" />
+              <span>
+                {workspace
+                  ? `${getStateNameByCode(workspace.stateCode) ?? workspace.stateCode} (${workspace.stateCode}) · FY ${getIndianFinancialYear()}`
+                  : 'Axiom AI Desktop'}
+              </span>
+            </div>
             <h2 className="text-2xl font-semibold tracking-tight">
-              Material 3 Shell &amp; Local SQLite Engine Ready
+              {workspace?.tradeName ?? 'Axiom AI'}
             </h2>
             <p className="max-w-2xl text-sm opacity-90">
-              Offline-first Electron foundation with sandboxed IPC, WAL-mode SQLite + Drizzle
-              migrations, local blob storage fallback, and bundled English / Devanagari / Gujarati
-              typography.
+              {workspace?.gstin
+                ? `GSTIN: ${workspace.gstin} · ${workspace.taxpayerType === 'REGULAR_GST' ? 'Regular GST' : 'Composition Scheme'}`
+                : 'Unregistered / Non-GST Retail Mode · Offline-first SQLite WAL'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-on-primary transition-opacity hover:opacity-90 disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-            <span>Refresh Health</span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setActiveRoute('inventory')}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
+            >
+              <Package className="h-4 w-4" />
+              <span>Open Inventory</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              className="inline-flex items-center gap-2 rounded-full border border-on-primary-container/25 px-4 py-2.5 text-sm font-medium transition-opacity hover:opacity-85 disabled:opacity-60"
+            >
+              <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
       </section>
+
+      {/* Live Inventory Snapshot */}
+      {invSummary && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => setActiveRoute('inventory')}
+            className="rounded-3xl border border-outline-variant bg-surface-container-low p-4 text-left transition-colors hover:bg-surface-container"
+          >
+            <div className="text-xs font-medium text-on-surface-variant">Active Catalog SKUs</div>
+            <div className="mt-1 tabular-nums text-2xl font-semibold text-on-surface">
+              {invSummary.totalItems}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveRoute('inventory')}
+            className="rounded-3xl border border-outline-variant bg-surface-container-low p-4 text-left transition-colors hover:bg-surface-container"
+          >
+            <div className="flex items-center justify-between text-xs font-medium text-on-surface-variant">
+              <span>Low-Stock Alerts</span>
+              {invSummary.lowStockCount > 0 && (
+                <AlertTriangle className="h-4 w-4 text-warning" />
+              )}
+            </div>
+            <div
+              className={`mt-1 tabular-nums text-2xl font-semibold ${
+                invSummary.lowStockCount > 0 ? 'text-warning' : 'text-on-surface'
+              }`}
+            >
+              {invSummary.lowStockCount}
+            </div>
+          </button>
+
+          <div className="rounded-3xl border border-outline-variant bg-surface-container-low p-4">
+            <div className="text-xs font-medium text-on-surface-variant">
+              Inventory Value (Cost)
+            </div>
+            <div className="mt-1 tabular-nums text-2xl font-semibold text-receivable">
+              {formatPaiseToInr(invSummary.totalStockValuePaise)}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Primary Status Cards Grid */}
       <div className="grid gap-5 md:grid-cols-2">
@@ -260,19 +338,19 @@ export function DashboardView() {
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4 lg:grid-cols-6">
-          <div className="rounded-2xl bg-surface-container-lowest p-3 border border-outline-variant">
+          <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-3">
             <div className="font-medium text-on-surface">Lowest</div>
             <div className="text-[11px] text-on-surface-variant">Surface</div>
           </div>
-          <div className="rounded-2xl bg-surface-container-low p-3 border border-outline-variant">
+          <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-3">
             <div className="font-medium text-on-surface">Low</div>
             <div className="text-[11px] text-on-surface-variant">Surface</div>
           </div>
-          <div className="rounded-2xl bg-surface-container p-3 border border-outline-variant">
+          <div className="rounded-2xl border border-outline-variant bg-surface-container p-3">
             <div className="font-medium text-on-surface">Default</div>
             <div className="text-[11px] text-on-surface-variant">Surface</div>
           </div>
-          <div className="rounded-2xl bg-surface-container-high p-3 border border-outline-variant">
+          <div className="rounded-2xl border border-outline-variant bg-surface-container-high p-3">
             <div className="font-medium text-on-surface">High</div>
             <div className="text-[11px] text-on-surface-variant">Surface</div>
           </div>

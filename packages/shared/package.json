@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/db/schema.ts",
-    "./ipc": "./src/ipc/contracts.ts"
+    "./ipc": "./src/ipc/contracts.ts",
+    "./india": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

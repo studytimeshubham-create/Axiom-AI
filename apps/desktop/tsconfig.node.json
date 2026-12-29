@@ -8,6 +8,7 @@
     "electron.vite.config.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
-    "tests/database.test.ts"
+    "tests/database.test.ts",
+    "tests/inventory.test.ts"
   ]
 }

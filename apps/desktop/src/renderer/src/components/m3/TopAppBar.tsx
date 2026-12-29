@@ -1,10 +1,23 @@
+import { useQuery } from '@tanstack/react-query';
 import { Moon, ShieldCheck, Sun } from 'lucide-react';
+import { getIndianFinancialYear, type TaxpayerType } from '@axiom/shared';
 import { useUiStore } from '../../store/uiStore';
 import { NAV_DESTINATIONS } from './NavigationRail';
+
+const REGIME_LABELS: Record<TaxpayerType, string> = {
+  REGULAR_GST: 'Regular GST',
+  COMPOSITION: 'Composition',
+  UNREGISTERED: 'Non-GST',
+};
 
 export function TopAppBar() {
   const { activeRoute, themeMode, toggleThemeMode } = useUiStore();
   const current = NAV_DESTINATIONS.find((d) => d.id === activeRoute);
+
+  const { data: workspace } = useQuery({
+    queryKey: ['workspace'],
+    queryFn: () => window.axiom.workspace.get(),
+  });
 
   return (
     <header className="flex h-16 shrink-0 items-center justify-between border-b border-outline-variant bg-surface px-6">
@@ -12,9 +25,11 @@ export function TopAppBar() {
         <h1 className="text-xl font-semibold tracking-tight text-on-surface">
           {current?.label ?? 'Axiom AI'}
         </h1>
-        <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-xs font-medium text-on-primary-container">
-          Slice 1 · Foundation
-        </span>
+        {workspace && (
+          <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-xs font-medium text-on-primary-container">
+            {REGIME_LABELS[workspace.taxpayerType]} · FY {getIndianFinancialYear()}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-3">

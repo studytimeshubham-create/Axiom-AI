@@ -30,7 +30,10 @@ describe('Local SQLite WAL & Drizzle Migrations', () => {
       expect(first.journalMode).toBe('wal');
       expect(first.foreignKeysEnabled).toBe(true);
       expect(first.synchronousMode).toBe(2); // PRAGMA synchronous = FULL
-      expect(first.migrationsApplied).toEqual(['0001_init_local_tables']);
+      expect(first.migrationsApplied).toEqual([
+        '0001_init_local_tables',
+        '0002_workspace_and_inventory',
+      ]);
       expect(first.deviceId).toMatch(/^dev_/);
 
       setLocalSetting(first.db, 'theme_mode', 'dark');
@@ -46,7 +49,10 @@ describe('Local SQLite WAL & Drizzle Migrations', () => {
     // Re-open to verify migration idempotency & deviceId persistence
     const second = initDatabase(dbPath);
     try {
-      expect(second.migrationsApplied).toEqual(['0001_init_local_tables']);
+      expect(second.migrationsApplied).toEqual([
+        '0001_init_local_tables',
+        '0002_workspace_and_inventory',
+      ]);
       expect(second.deviceId).toBe(first.deviceId);
       expect(getLocalSetting<string>(second.db, 'theme_mode')).toBe('light');
     } finally {

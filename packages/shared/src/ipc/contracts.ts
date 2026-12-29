@@ -1,9 +1,25 @@
 import { z } from 'zod';
+import { ITEM_UNITS } from '../india/hsnCatalog';
+import { validateGstin } from '../india/gstin';
 
 export const IPC_CHANNELS = {
   SYSTEM_GET_HEALTH: 'system:getHealth',
   SYSTEM_GET_SETTING: 'system:getSetting',
   SYSTEM_SET_SETTING: 'system:setSetting',
+
+  WORKSPACE_GET: 'workspace:get',
+  WORKSPACE_SAVE: 'workspace:save',
+  WORKSPACE_UPLOAD_LOGO: 'workspace:uploadLogo',
+  WORKSPACE_GET_LOGO_DATA_URL: 'workspace:getLogoDataUrl',
+
+  INVENTORY_LIST: 'inventory:list',
+  INVENTORY_SEARCH_AUTOCOMPLETE: 'inventory:searchAutocomplete',
+  INVENTORY_CREATE_ITEM: 'inventory:createItem',
+  INVENTORY_UPDATE_ITEM: 'inventory:updateItem',
+  INVENTORY_DELETE_ITEM: 'inventory:deleteItem',
+  INVENTORY_ADJUST_STOCK: 'inventory:adjustStock',
+  INVENTORY_GET_MOVEMENTS: 'inventory:getMovements',
+  INVENTORY_GET_SUMMARY: 'inventory:getSummary',
 } as const;
 
 export const ThemeModeSchema = z.enum(['light', 'dark']);
@@ -51,3 +67,225 @@ export const AppRouteIdSchema = z.enum([
   'settings',
 ]);
 export type AppRouteId = z.infer<typeof AppRouteIdSchema>;
+
+/* ─────────────────────────── Workspace & Taxpayer Regime ─────────────────────────── */
+
+export const TaxpayerTypeSchema = z.enum(['REGULAR_GST', 'COMPOSITION', 'UNREGISTERED']);
+export type TaxpayerType = z.infer<typeof TaxpayerTypeSchema>;
+
+export const SaveWorkspaceInputSchema = z
+  .object({
+    legalName: z.string().trim().min(2, 'Legal business name is required').max(120),
+    tradeName: z.string().trim().min(2, 'Shop / Trade name is required').max(120),
+    taxpayerType: TaxpayerTypeSchema,
+    gstin: z.string().trim().optional().nullable(),
+    stateCode: z.string().regex(/^[0-9]{2}$/, 'Select a valid 2-digit Indian state code'),
+    addressLine1: z.string().trim().max(200).default(''),
+    addressLine2: z.string().trim().max(200).default(''),
+    city: z.string().trim().max(80).default(''),
+    pincode: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || /^[1-9][0-9]{5}$/.test(v), 'PIN code must be 6 digits')
+      .default(''),
+    phone: z.string().trim().max(20).default(''),
+    email: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Invalid email address')
+      .default(''),
+    upiVpa: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || /^[\w.-]+@[\w.-]+$/.test(v), 'UPI VPA must look like name@bank')
+      .default(''),
+    invoicePrefix: z
+      .string()
+      .trim()
+      .min(1, 'Invoice prefix is required')
+      .max(12)
+      .regex(/^[A-Za-z0-9/-]+$/, 'Prefix may only contain letters, digits, / or -')
+      .default('INV'),
+    fyStartMonth: z.number().int().min(1).max(12).default(4),
+  })
+  .superRefine((data, ctx) => {
+    const rawGstin = (data.gstin ?? '').trim();
+    if (data.taxpayerType === 'REGULAR_GST' || data.taxpayerType === 'COMPOSITION') {
+      if (!rawGstin) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['gstin'],
+          message: 'GSTIN is required for Regular GST and Composition regimes',
+        });
+        return;
+      }
+      const check = validateGstin(rawGstin);
+      if (!check.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['gstin'],
+          message: check.error ?? 'Invalid GSTIN',
+        });
+        return;
+      }
+      if (check.stateCode && check.stateCode !== data.stateCode) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['gstin'],
+          message: `GSTIN state code (${check.stateCode}) does not match selected business state (${data.stateCode})`,
+        });
+      }
+    }
+  });
+export type SaveWorkspaceInput = z.infer<typeof SaveWorkspaceInputSchema>;
+
+export const WorkspaceDtoSchema = z.object({
+  id: z.string(),
+  legalName: z.string(),
+  tradeName: z.string(),
+  taxpayerType: TaxpayerTypeSchema,
+  gstin: z.string().nullable(),
+  stateCode: z.string(),
+  addressLine1: z.string(),
+  addressLine2: z.string(),
+  city: z.string(),
+  pincode: z.string(),
+  phone: z.string(),
+  email: z.string(),
+  upiVpa: z.string(),
+  invoicePrefix: z.string(),
+  fyStartMonth: z.number().int(),
+  logoBlobKey: z.string().nullable(),
+  updatedAt: z.number().int(),
+});
+export type WorkspaceDto = z.infer<typeof WorkspaceDtoSchema>;
+
+export const UploadLogoInputSchema = z.object({
+  mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
+  base64Data: z.string().min(1).max(3_000_000), // ~2MB cap
+});
+export type UploadLogoInput = z.infer<typeof UploadLogoInputSchema>;
+
+/* ─────────────────────────── Inventory & Stock Movements ─────────────────────────── */
+
+export const ItemUnitSchema = z.enum(ITEM_UNITS);
+
+export const StockSourceTypeSchema = z.enum([
+  'OPENING',
+  'SALE',
+  'PURCHASE',
+  'CREDIT_NOTE',
+  'DEBIT_NOTE',
+  'ADJUSTMENT',
+]);
+export type StockSourceType = z.infer<typeof StockSourceTypeSchema>;
+
+export const CreateItemInputSchema = z.object({
+  name: z.string().trim().min(1, 'Item name is required').max(140),
+  sku: z.string().trim().max(48).default(''),
+  hsnSac: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || /^[0-9]{4,8}$/.test(v), 'HSN/SAC must be 4 to 8 digits')
+    .default(''),
+  unit: ItemUnitSchema.default('PCS'),
+  salePricePaise: z.number().int().min(0),
+  purchasePricePaise: z.number().int().min(0).default(0),
+  gstRateBps: z.number().int().min(0).max(2800).default(0),
+  cessRateBps: z.number().int().min(0).max(10000).default(0),
+  taxInclusive: z.boolean().default(false),
+  openingStockMilli: z.number().int().min(0).default(0),
+  lowStockThresholdMilli: z.number().int().min(0).default(0),
+});
+export type CreateItemInput = z.infer<typeof CreateItemInputSchema>;
+
+export const UpdateItemInputSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, 'Item name is required').max(140),
+  sku: z.string().trim().max(48).default(''),
+  hsnSac: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || /^[0-9]{4,8}$/.test(v), 'HSN/SAC must be 4 to 8 digits')
+    .default(''),
+  unit: ItemUnitSchema.default('PCS'),
+  salePricePaise: z.number().int().min(0),
+  purchasePricePaise: z.number().int().min(0).default(0),
+  gstRateBps: z.number().int().min(0).max(2800).default(0),
+  cessRateBps: z.number().int().min(0).max(10000).default(0),
+  taxInclusive: z.boolean().default(false),
+  lowStockThresholdMilli: z.number().int().min(0).default(0),
+});
+export type UpdateItemInput = z.infer<typeof UpdateItemInputSchema>;
+
+export const DeleteItemInputSchema = z.object({
+  id: z.string().min(1),
+});
+
+export const AdjustStockInputSchema = z.object({
+  itemId: z.string().min(1),
+  qtyDeltaMilli: z
+    .number()
+    .int()
+    .refine((n) => n !== 0, 'Adjustment quantity must be non-zero'),
+  unitCostPaise: z.number().int().min(0).optional(),
+  notes: z.string().trim().min(1, 'Please enter a short reason for this stock adjustment').max(200),
+});
+export type AdjustStockInput = z.infer<typeof AdjustStockInputSchema>;
+
+export const ListItemsInputSchema = z.object({
+  query: z.string().trim().max(120).optional(),
+  lowStockOnly: z.boolean().optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+});
+export type ListItemsInput = z.infer<typeof ListItemsInputSchema>;
+
+export const SearchAutocompleteInputSchema = z.object({
+  query: z.string().trim().max(120),
+  limit: z.number().int().min(1).max(50).optional(),
+});
+export type SearchAutocompleteInput = z.infer<typeof SearchAutocompleteInputSchema>;
+
+export const GetMovementsInputSchema = z.object({
+  itemId: z.string().min(1),
+  limit: z.number().int().min(1).max(200).optional(),
+});
+
+export const ItemWithStockDtoSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  name: z.string(),
+  sku: z.string(),
+  hsnSac: z.string(),
+  unit: ItemUnitSchema,
+  salePricePaise: z.number().int(),
+  purchasePricePaise: z.number().int(),
+  gstRateBps: z.number().int(),
+  cessRateBps: z.number().int(),
+  taxInclusive: z.boolean(),
+  lowStockThresholdMilli: z.number().int(),
+  currentStockMilli: z.number().int(),
+  isLowStock: z.boolean(),
+  updatedAt: z.number().int(),
+});
+export type ItemWithStockDto = z.infer<typeof ItemWithStockDtoSchema>;
+
+export const StockMovementDtoSchema = z.object({
+  id: z.string(),
+  itemId: z.string(),
+  sourceType: StockSourceTypeSchema,
+  sourceId: z.string().nullable(),
+  qtyDeltaMilli: z.number().int(),
+  unitCostPaise: z.number().int(),
+  notes: z.string(),
+  occurredAt: z.number().int(),
+});
+export type StockMovementDto = z.infer<typeof StockMovementDtoSchema>;
+
+export const InventorySummaryDtoSchema = z.object({
+  totalItems: z.number().int(),
+  lowStockCount: z.number().int(),
+  outOfStockCount: z.number().int(),
+  totalStockValuePaise: z.number().int(),
+});
+export type InventorySummaryDto = z.infer<typeof InventorySummaryDtoSchema>;
