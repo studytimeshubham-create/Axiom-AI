@@ -4,6 +4,7 @@ import { NavigationRail } from './components/m3/NavigationRail';
 import { TopAppBar } from './components/m3/TopAppBar';
 import { DashboardView } from './features/dashboard/DashboardView';
 import { InventoryView } from './features/inventory/InventoryView';
+import { PartiesKhataView } from './features/khata/PartiesKhataView';
 import { RoutePlaceholder } from './features/placeholders/RoutePlaceholder';
 import { SettingsView } from './features/settings/SettingsView';
 import { OnboardingView } from './features/workspace/OnboardingView';
@@ -70,6 +71,8 @@ function Shell() {
         return <DashboardView />;
       case 'inventory':
         return <InventoryView />;
+      case 'parties':
+        return <PartiesKhataView />;
       case 'settings':
         return <SettingsView />;
       default:

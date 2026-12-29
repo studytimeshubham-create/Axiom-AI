@@ -33,6 +33,7 @@ describe('Local SQLite WAL & Drizzle Migrations', () => {
       expect(first.migrationsApplied).toEqual([
         '0001_init_local_tables',
         '0002_workspace_and_inventory',
+        '0003_ledger_and_khata',
       ]);
       expect(first.deviceId).toMatch(/^dev_/);
 
@@ -52,6 +53,7 @@ describe('Local SQLite WAL & Drizzle Migrations', () => {
       expect(second.migrationsApplied).toEqual([
         '0001_init_local_tables',
         '0002_workspace_and_inventory',
+        '0003_ledger_and_khata',
       ]);
       expect(second.deviceId).toBe(first.deviceId);
       expect(getLocalSetting<string>(second.db, 'theme_mode')).toBe('light');

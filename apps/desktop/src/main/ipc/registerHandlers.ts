@@ -6,11 +6,16 @@ import {
   SystemHealthSchema,
   type AdjustStockInput,
   type CreateItemInput,
+  type CreatePartyInput,
   type ListItemsInput,
+  type ListPartiesInput,
+  type RecordPaymentInput,
   type SaveWorkspaceInput,
   type SearchAutocompleteInput,
   type UpdateItemInput,
+  type UpdatePartyInput,
   type UploadLogoInput,
+  type VoidPaymentInput,
 } from '@axiom/shared/ipc';
 import { getLocalSetting, setLocalSetting, type DatabaseContext } from '../db/database';
 import type { BlobStorageAdapter } from '../storage/blobStore';
@@ -30,6 +35,16 @@ import {
   softDeleteItem,
   updateItem,
 } from '../domain/inventoryService';
+import {
+  createParty,
+  getKhataSummary,
+  getPartyStatement,
+  listParties,
+  recordPayment,
+  softDeleteParty,
+  updateParty,
+  voidPayment,
+} from '../domain/khataService';
 
 export interface HandlerDeps {
   dbCtx: DatabaseContext;
@@ -119,4 +134,36 @@ export function registerIpcHandlers({
   );
 
   ipcMain.handle(IPC_CHANNELS.INVENTORY_GET_SUMMARY, () => getInventorySummary(dbCtx));
+
+  /* ── Parties & Khata Ledger ── */
+  ipcMain.handle(IPC_CHANNELS.KHATA_LIST_PARTIES, (_event, rawInput: unknown) =>
+    listParties(dbCtx, (rawInput ?? {}) as ListPartiesInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.KHATA_CREATE_PARTY, (_event, rawInput: unknown) =>
+    createParty(dbCtx, rawInput as CreatePartyInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.KHATA_UPDATE_PARTY, (_event, rawInput: unknown) =>
+    updateParty(dbCtx, rawInput as UpdatePartyInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.KHATA_DELETE_PARTY, (_event, rawInput: unknown) =>
+    softDeleteParty(dbCtx, rawInput as { id: string }),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.KHATA_GET_STATEMENT, (_event, rawInput: unknown) => {
+    const { partyId } = rawInput as { partyId: string };
+    return getPartyStatement(dbCtx, partyId);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.KHATA_RECORD_PAYMENT, (_event, rawInput: unknown) =>
+    recordPayment(dbCtx, rawInput as RecordPaymentInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.KHATA_VOID_PAYMENT, (_event, rawInput: unknown) =>
+    voidPayment(dbCtx, rawInput as VoidPaymentInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.KHATA_GET_SUMMARY, () => getKhataSummary(dbCtx));
 }

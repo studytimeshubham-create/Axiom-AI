@@ -59,7 +59,7 @@ export const items = sqliteTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
-    nameLower: text('name_lower').notNull(), // indexed lowercase copy for fast <30ms autocomplete
+    nameLower: text('name_lower').notNull(),
     sku: text('sku').notNull().default(''),
     hsnSac: text('hsn_sac').notNull().default(''),
     unit: text('unit').notNull().default('PCS'),
@@ -83,7 +83,6 @@ export const items = sqliteTable(
 
 /**
  * Append-only inventory stock ledger (never mutated or hard-deleted).
- * Current stock of an item = SUM(qty_delta_milli) for that item_id.
  */
 export const stockMovements = sqliteTable(
   'stock_movements',
@@ -109,8 +108,181 @@ export const stockMovements = sqliteTable(
   ],
 );
 
+/* ─────────────────────────── Slice 3: Ledger Core & Party Khata ─────────────────────────── */
+
+/**
+ * System-seeded internal Chart of Accounts (hidden behind MSME Khata UX).
+ */
+export const accounts = sqliteTable(
+  'accounts',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(), // CASH | BANK_UPI | ACCOUNTS_RECEIVABLE | ACCOUNTS_PAYABLE | ...
+    name: text('name').notNull(),
+    accountType: text('account_type').notNull(), // ASSET | LIABILITY | EQUITY | INCOME | EXPENSE
+  },
+  (table) => [index('idx_accounts_workspace_code').on(table.workspaceId, table.code)],
+);
+
+/**
+ * Unified Customer / Supplier / Dual Party directory.
+ */
+export const parties = sqliteTable(
+  'parties',
+  {
+    id: text('id').primaryKey(), // UUIDv7
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    nameLower: text('name_lower').notNull(),
+    partyType: text('party_type').notNull(), // CUSTOMER | SUPPLIER | BOTH
+    phone: text('phone').notNull().default(''),
+    gstin: text('gstin'),
+    stateCode: text('state_code').notNull().default('24'),
+    billingAddress: text('billing_address').notNull().default(''),
+    openingBalancePaise: integer('opening_balance_paise').notNull().default(0), // + Receivable, - Payable
+    creditLimitPaise: integer('credit_limit_paise').notNull().default(0),
+    notes: text('notes').notNull().default(''),
+    hlcTs: text('hlc_ts').notNull(),
+    deletedAt: integer('deleted_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_parties_workspace_name_lower').on(table.workspaceId, table.nameLower),
+    index('idx_parties_workspace_phone').on(table.workspaceId, table.phone),
+  ],
+);
+
+/**
+ * Append-only double-entry journal header. Never updated or deleted; voids post REVERSAL entries.
+ */
+export const journalEntries = sqliteTable(
+  'journal_entries',
+  {
+    id: text('id').primaryKey(), // UUIDv7
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    entryDate: integer('entry_date').notNull(),
+    refType: text('ref_type').notNull(), // OPENING_BALANCE | INVOICE | PURCHASE_BILL | PAYMENT_IN | PAYMENT_OUT | CREDIT_NOTE | DEBIT_NOTE | EXPENSE | REVERSAL
+    refId: text('ref_id'),
+    reversedEntryId: text('reversed_entry_id'),
+    partyId: text('party_id').references(() => parties.id, { onDelete: 'restrict' }),
+    narration: text('narration').notNull().default(''),
+    createdByRole: text('created_by_role').notNull().default('OWNER'),
+    deviceId: text('device_id').notNull(),
+    hlcTs: text('hlc_ts').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_journal_entries_workspace_date').on(table.workspaceId, table.entryDate),
+    index('idx_journal_entries_party').on(table.partyId, table.entryDate),
+    index('idx_journal_entries_ref').on(table.refType, table.refId),
+  ],
+);
+
+/**
+ * Append-only balanced double-entry journal lines.
+ * Invariant: SUM(debit_paise) === SUM(credit_paise) for every journal_entry_id.
+ */
+export const journalLines = sqliteTable(
+  'journal_lines',
+  {
+    id: text('id').primaryKey(), // UUIDv7
+    journalEntryId: text('journal_entry_id')
+      .notNull()
+      .references(() => journalEntries.id, { onDelete: 'cascade' }),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'restrict' }),
+    partyId: text('party_id').references(() => parties.id, { onDelete: 'restrict' }),
+    debitPaise: integer('debit_paise').notNull().default(0),
+    creditPaise: integer('credit_paise').notNull().default(0),
+  },
+  (table) => [
+    index('idx_journal_lines_entry').on(table.journalEntryId),
+    index('idx_journal_lines_party_account').on(table.partyId, table.accountId),
+  ],
+);
+
+/**
+ * Payment receipts (Jama / IN) and payouts (Udhar / OUT).
+ */
+export const payments = sqliteTable(
+  'payments',
+  {
+    id: text('id').primaryKey(), // UUIDv7
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    direction: text('direction').notNull(), // IN | OUT
+    partyId: text('party_id')
+      .notNull()
+      .references(() => parties.id, { onDelete: 'restrict' }),
+    paymentDate: integer('payment_date').notNull(),
+    mode: text('mode').notNull(), // CASH | UPI | BANK | CHEQUE
+    amountPaise: integer('amount_paise').notNull(),
+    referenceNo: text('reference_no').notNull().default(''),
+    notes: text('notes').notNull().default(''),
+    status: text('status').notNull().default('POSTED'), // POSTED | VOIDED
+    journalEntryId: text('journal_entry_id').notNull(),
+    reversalEntryId: text('reversal_entry_id'),
+    hlcTs: text('hlc_ts').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_payments_workspace_party').on(table.workspaceId, table.partyId, table.paymentDate),
+  ],
+);
+
+/**
+ * Optional bill-by-bill payment allocations (used starting in Slice 4 & Slice 6).
+ */
+export const paymentAllocations = sqliteTable(
+  'payment_allocations',
+  {
+    id: text('id').primaryKey(), // UUIDv7
+    paymentId: text('payment_id')
+      .notNull()
+      .references(() => payments.id, { onDelete: 'cascade' }),
+    documentId: text('document_id').notNull(),
+    allocatedPaise: integer('allocated_paise').notNull(),
+  },
+  (table) => [index('idx_payment_allocations_payment').on(table.paymentId)],
+);
+
+/**
+ * Local materialized cache of party net balances (always rebuildable from journal_lines).
+ * net_balance_paise > 0 => Receivable (Lena Hai); < 0 => Payable (Dena Hai).
+ */
+export const partyBalanceCache = sqliteTable('party_balance_cache', {
+  partyId: text('party_id')
+    .primaryKey()
+    .references(() => parties.id, { onDelete: 'cascade' }),
+  workspaceId: text('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  netBalancePaise: integer('net_balance_paise').notNull().default(0),
+  totalDebitPaise: integer('total_debit_paise').notNull().default(0),
+  totalCreditPaise: integer('total_credit_paise').notNull().default(0),
+  lastEntryAt: integer('last_entry_at'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
 export type LocalSettingRow = typeof localSettings.$inferSelect;
 export type SyncStateRow = typeof syncState.$inferSelect;
 export type WorkspaceRow = typeof workspaces.$inferSelect;
 export type ItemRow = typeof items.$inferSelect;
 export type StockMovementRow = typeof stockMovements.$inferSelect;
+export type AccountRow = typeof accounts.$inferSelect;
+export type PartyRow = typeof parties.$inferSelect;
+export type JournalEntryRow = typeof journalEntries.$inferSelect;
+export type JournalLineRow = typeof journalLines.$inferSelect;
+export type PaymentRow = typeof payments.$inferSelect;
+export type PartyBalanceCacheRow = typeof partyBalanceCache.$inferSelect;

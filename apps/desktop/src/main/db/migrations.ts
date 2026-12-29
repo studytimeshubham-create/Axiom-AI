@@ -96,4 +96,120 @@ export const LOCAL_MIGRATIONS: SqlMigration[] = [
         ON stock_movements(workspace_id, occurred_at);
     `,
   },
+  {
+    id: '0003_ledger_and_khata',
+    sql: `
+      CREATE TABLE IF NOT EXISTS accounts (
+        id TEXT PRIMARY KEY NOT NULL,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        name TEXT NOT NULL,
+        account_type TEXT NOT NULL
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_workspace_code
+        ON accounts(workspace_id, code);
+
+      CREATE TABLE IF NOT EXISTS parties (
+        id TEXT PRIMARY KEY NOT NULL,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        name_lower TEXT NOT NULL,
+        party_type TEXT NOT NULL,
+        phone TEXT NOT NULL DEFAULT '',
+        gstin TEXT,
+        state_code TEXT NOT NULL DEFAULT '24',
+        billing_address TEXT NOT NULL DEFAULT '',
+        opening_balance_paise INTEGER NOT NULL DEFAULT 0,
+        credit_limit_paise INTEGER NOT NULL DEFAULT 0,
+        notes TEXT NOT NULL DEFAULT '',
+        hlc_ts TEXT NOT NULL,
+        deleted_at INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_parties_workspace_name_lower
+        ON parties(workspace_id, name_lower);
+      CREATE INDEX IF NOT EXISTS idx_parties_workspace_phone
+        ON parties(workspace_id, phone);
+
+      CREATE TABLE IF NOT EXISTS journal_entries (
+        id TEXT PRIMARY KEY NOT NULL,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        entry_date INTEGER NOT NULL,
+        ref_type TEXT NOT NULL,
+        ref_id TEXT,
+        reversed_entry_id TEXT,
+        party_id TEXT REFERENCES parties(id) ON DELETE RESTRICT,
+        narration TEXT NOT NULL DEFAULT '',
+        created_by_role TEXT NOT NULL DEFAULT 'OWNER',
+        device_id TEXT NOT NULL,
+        hlc_ts TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_journal_entries_workspace_date
+        ON journal_entries(workspace_id, entry_date);
+      CREATE INDEX IF NOT EXISTS idx_journal_entries_party
+        ON journal_entries(party_id, entry_date);
+      CREATE INDEX IF NOT EXISTS idx_journal_entries_ref
+        ON journal_entries(ref_type, ref_id);
+
+      CREATE TABLE IF NOT EXISTS journal_lines (
+        id TEXT PRIMARY KEY NOT NULL,
+        journal_entry_id TEXT NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
+        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
+        party_id TEXT REFERENCES parties(id) ON DELETE RESTRICT,
+        debit_paise INTEGER NOT NULL DEFAULT 0 CHECK (debit_paise >= 0),
+        credit_paise INTEGER NOT NULL DEFAULT 0 CHECK (credit_paise >= 0)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_journal_lines_entry
+        ON journal_lines(journal_entry_id);
+      CREATE INDEX IF NOT EXISTS idx_journal_lines_party_account
+        ON journal_lines(party_id, account_id);
+
+      CREATE TABLE IF NOT EXISTS payments (
+        id TEXT PRIMARY KEY NOT NULL,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        direction TEXT NOT NULL,
+        party_id TEXT NOT NULL REFERENCES parties(id) ON DELETE RESTRICT,
+        payment_date INTEGER NOT NULL,
+        mode TEXT NOT NULL,
+        amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+        reference_no TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'POSTED',
+        journal_entry_id TEXT NOT NULL,
+        reversal_entry_id TEXT,
+        hlc_ts TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_payments_workspace_party
+        ON payments(workspace_id, party_id, payment_date);
+
+      CREATE TABLE IF NOT EXISTS payment_allocations (
+        id TEXT PRIMARY KEY NOT NULL,
+        payment_id TEXT NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+        document_id TEXT NOT NULL,
+        allocated_paise INTEGER NOT NULL CHECK (allocated_paise > 0)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_payment_allocations_payment
+        ON payment_allocations(payment_id);
+
+      CREATE TABLE IF NOT EXISTS party_balance_cache (
+        party_id TEXT PRIMARY KEY NOT NULL REFERENCES parties(id) ON DELETE CASCADE,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        net_balance_paise INTEGER NOT NULL DEFAULT 0,
+        total_debit_paise INTEGER NOT NULL DEFAULT 0,
+        total_credit_paise INTEGER NOT NULL DEFAULT 0,
+        last_entry_at INTEGER,
+        updated_at INTEGER NOT NULL
+      );
+    `,
+  },
 ];

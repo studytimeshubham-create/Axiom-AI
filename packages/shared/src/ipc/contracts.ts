@@ -20,6 +20,15 @@ export const IPC_CHANNELS = {
   INVENTORY_ADJUST_STOCK: 'inventory:adjustStock',
   INVENTORY_GET_MOVEMENTS: 'inventory:getMovements',
   INVENTORY_GET_SUMMARY: 'inventory:getSummary',
+
+  KHATA_LIST_PARTIES: 'khata:listParties',
+  KHATA_CREATE_PARTY: 'khata:createParty',
+  KHATA_UPDATE_PARTY: 'khata:updateParty',
+  KHATA_DELETE_PARTY: 'khata:deleteParty',
+  KHATA_GET_STATEMENT: 'khata:getStatement',
+  KHATA_RECORD_PAYMENT: 'khata:recordPayment',
+  KHATA_VOID_PAYMENT: 'khata:voidPayment',
+  KHATA_GET_SUMMARY: 'khata:getSummary',
 } as const;
 
 export const ThemeModeSchema = z.enum(['light', 'dark']);
@@ -162,7 +171,7 @@ export type WorkspaceDto = z.infer<typeof WorkspaceDtoSchema>;
 
 export const UploadLogoInputSchema = z.object({
   mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
-  base64Data: z.string().min(1).max(3_000_000), // ~2MB cap
+  base64Data: z.string().min(1).max(3_000_000),
 });
 export type UploadLogoInput = z.infer<typeof UploadLogoInputSchema>;
 
@@ -289,3 +298,162 @@ export const InventorySummaryDtoSchema = z.object({
   totalStockValuePaise: z.number().int(),
 });
 export type InventorySummaryDto = z.infer<typeof InventorySummaryDtoSchema>;
+
+/* ─────────────────────────── Slice 3: Parties & Khata Ledger ─────────────────────────── */
+
+export const PartyTypeSchema = z.enum(['CUSTOMER', 'SUPPLIER', 'BOTH']);
+export type PartyType = z.infer<typeof PartyTypeSchema>;
+
+export const PaymentDirectionSchema = z.enum(['IN', 'OUT']);
+export type PaymentDirection = z.infer<typeof PaymentDirectionSchema>;
+
+export const PaymentModeSchema = z.enum(['CASH', 'UPI', 'BANK', 'CHEQUE']);
+export type PaymentMode = z.infer<typeof PaymentModeSchema>;
+
+export const JournalRefTypeSchema = z.enum([
+  'OPENING_BALANCE',
+  'INVOICE',
+  'PURCHASE_BILL',
+  'PAYMENT_IN',
+  'PAYMENT_OUT',
+  'CREDIT_NOTE',
+  'DEBIT_NOTE',
+  'EXPENSE',
+  'REVERSAL',
+]);
+export type JournalRefType = z.infer<typeof JournalRefTypeSchema>;
+
+function validateOptionalPartyGstin(
+  gstin: string | null | undefined,
+  ctx: z.RefinementCtx,
+): void {
+  const trimmed = (gstin ?? '').trim();
+  if (!trimmed) return;
+  const check = validateGstin(trimmed);
+  if (!check.valid) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['gstin'],
+      message: check.error ?? 'Invalid GSTIN',
+    });
+  }
+}
+
+export const CreatePartyInputSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Party name is required').max(140),
+    partyType: PartyTypeSchema.default('CUSTOMER'),
+    phone: z.string().trim().max(24).default(''),
+    gstin: z.string().trim().optional().nullable(),
+    stateCode: z.string().regex(/^[0-9]{2}$/, 'Invalid state code').default('24'),
+    billingAddress: z.string().trim().max(300).default(''),
+    openingBalancePaise: z.number().int().default(0), // + Receivable (Lena Hai), - Payable (Dena Hai)
+    creditLimitPaise: z.number().int().min(0).default(0),
+    notes: z.string().trim().max(300).default(''),
+  })
+  .superRefine((data, ctx) => validateOptionalPartyGstin(data.gstin, ctx));
+export type CreatePartyInput = z.infer<typeof CreatePartyInputSchema>;
+
+export const UpdatePartyInputSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().trim().min(1, 'Party name is required').max(140),
+    partyType: PartyTypeSchema,
+    phone: z.string().trim().max(24).default(''),
+    gstin: z.string().trim().optional().nullable(),
+    stateCode: z.string().regex(/^[0-9]{2}$/, 'Invalid state code').default('24'),
+    billingAddress: z.string().trim().max(300).default(''),
+    creditLimitPaise: z.number().int().min(0).default(0),
+    notes: z.string().trim().max(300).default(''),
+  })
+  .superRefine((data, ctx) => validateOptionalPartyGstin(data.gstin, ctx));
+export type UpdatePartyInput = z.infer<typeof UpdatePartyInputSchema>;
+
+export const ListPartiesInputSchema = z.object({
+  query: z.string().trim().max(120).optional(),
+  partyType: z.enum(['ALL', 'CUSTOMER', 'SUPPLIER', 'BOTH']).optional(),
+  balanceFilter: z.enum(['ALL', 'RECEIVABLE', 'PAYABLE']).optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+});
+export type ListPartiesInput = z.infer<typeof ListPartiesInputSchema>;
+
+export const PartyWithBalanceDtoSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  name: z.string(),
+  partyType: PartyTypeSchema,
+  phone: z.string(),
+  gstin: z.string().nullable(),
+  stateCode: z.string(),
+  billingAddress: z.string(),
+  openingBalancePaise: z.number().int(),
+  creditLimitPaise: z.number().int(),
+  notes: z.string(),
+  netBalancePaise: z.number().int(), // > 0 Receivable (Lena Hai), < 0 Payable (Dena Hai)
+  overCreditLimit: z.boolean(),
+  lastEntryAt: z.number().int().nullable(),
+  updatedAt: z.number().int(),
+});
+export type PartyWithBalanceDto = z.infer<typeof PartyWithBalanceDtoSchema>;
+
+export const RecordPaymentInputSchema = z.object({
+  partyId: z.string().min(1),
+  direction: PaymentDirectionSchema,
+  mode: PaymentModeSchema.default('CASH'),
+  amountPaise: z.number().int().positive('Payment amount must be greater than ₹0'),
+  paymentDate: z.number().int().optional(),
+  referenceNo: z.string().trim().max(80).default(''),
+  notes: z.string().trim().max(300).default(''),
+});
+export type RecordPaymentInput = z.infer<typeof RecordPaymentInputSchema>;
+
+export const VoidPaymentInputSchema = z.object({
+  paymentId: z.string().min(1),
+  reason: z.string().trim().min(1, 'Reason for voiding is required').max(200).default('Voided by user'),
+});
+export type VoidPaymentInput = z.infer<typeof VoidPaymentInputSchema>;
+
+export const KhataStatementRowDtoSchema = z.object({
+  journalEntryId: z.string(),
+  entryDate: z.number().int(),
+  refType: JournalRefTypeSchema,
+  refId: z.string().nullable(),
+  reversedEntryId: z.string().nullable(),
+  narration: z.string(),
+  debitPaise: z.number().int(),
+  creditPaise: z.number().int(),
+  runningBalancePaise: z.number().int(),
+  paymentMode: PaymentModeSchema.nullable(),
+  paymentStatus: z.enum(['POSTED', 'VOIDED']).nullable(),
+  referenceNo: z.string().nullable(),
+  canVoidPayment: z.boolean(),
+});
+export type KhataStatementRowDto = z.infer<typeof KhataStatementRowDtoSchema>;
+
+export const PartyStatementDtoSchema = z.object({
+  party: PartyWithBalanceDtoSchema,
+  entries: z.array(KhataStatementRowDtoSchema),
+  totalDebitPaise: z.number().int(),
+  totalCreditPaise: z.number().int(),
+  closingBalancePaise: z.number().int(),
+});
+export type PartyStatementDto = z.infer<typeof PartyStatementDtoSchema>;
+
+export const AgeingBucketsDtoSchema = z.object({
+  days0To30Paise: z.number().int(),
+  days31To60Paise: z.number().int(),
+  days60PlusPaise: z.number().int(),
+});
+export type AgeingBucketsDto = z.infer<typeof AgeingBucketsDtoSchema>;
+
+export const KhataSummaryDtoSchema = z.object({
+  totalParties: z.number().int(),
+  customerCount: z.number().int(),
+  supplierCount: z.number().int(),
+  totalReceivablePaise: z.number().int(), // Lena Hai
+  totalPayablePaise: z.number().int(), // Dena Hai (positive magnitude)
+  netPositionPaise: z.number().int(), // receivable - payable
+  receivableAgeing: AgeingBucketsDtoSchema,
+  payableAgeing: AgeingBucketsDtoSchema,
+});
+export type KhataSummaryDto = z.infer<typeof KhataSummaryDtoSchema>;

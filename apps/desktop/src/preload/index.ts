@@ -4,16 +4,24 @@ import {
   type AdjustStockInput,
   type AllowedSettingKey,
   type CreateItemInput,
+  type CreatePartyInput,
   type InventorySummaryDto,
   type ItemWithStockDto,
+  type KhataSummaryDto,
   type ListItemsInput,
+  type ListPartiesInput,
+  type PartyStatementDto,
+  type PartyWithBalanceDto,
+  type RecordPaymentInput,
   type SaveWorkspaceInput,
   type SearchAutocompleteInput,
   type StockMovementDto,
   type SystemHealth,
   type ThemeMode,
   type UpdateItemInput,
+  type UpdatePartyInput,
   type UploadLogoInput,
+  type VoidPaymentInput,
   type WorkspaceDto,
 } from '@axiom/shared/ipc';
 
@@ -42,6 +50,20 @@ export interface AxiomBridge {
     getMovements: (itemId: string, limit?: number) => Promise<StockMovementDto[]>;
     getSummary: () => Promise<InventorySummaryDto>;
   };
+  khata: {
+    listParties: (input?: ListPartiesInput) => Promise<PartyWithBalanceDto[]>;
+    createParty: (input: CreatePartyInput) => Promise<PartyWithBalanceDto>;
+    updateParty: (input: UpdatePartyInput) => Promise<PartyWithBalanceDto>;
+    deleteParty: (id: string) => Promise<{ ok: true }>;
+    getStatement: (partyId: string) => Promise<PartyStatementDto>;
+    recordPayment: (
+      input: RecordPaymentInput,
+    ) => Promise<{ paymentId: string; journalEntryId: string; party: PartyWithBalanceDto }>;
+    voidPayment: (
+      input: VoidPaymentInput,
+    ) => Promise<{ reversalEntryId: string; party: PartyWithBalanceDto }>;
+    getSummary: () => Promise<KhataSummaryDto>;
+  };
 }
 
 const axiomBridge: AxiomBridge = {
@@ -68,6 +90,16 @@ const axiomBridge: AxiomBridge = {
     getMovements: (itemId, limit) =>
       ipcRenderer.invoke(IPC_CHANNELS.INVENTORY_GET_MOVEMENTS, { itemId, limit }),
     getSummary: () => ipcRenderer.invoke(IPC_CHANNELS.INVENTORY_GET_SUMMARY),
+  },
+  khata: {
+    listParties: (input) => ipcRenderer.invoke(IPC_CHANNELS.KHATA_LIST_PARTIES, input ?? {}),
+    createParty: (input) => ipcRenderer.invoke(IPC_CHANNELS.KHATA_CREATE_PARTY, input),
+    updateParty: (input) => ipcRenderer.invoke(IPC_CHANNELS.KHATA_UPDATE_PARTY, input),
+    deleteParty: (id) => ipcRenderer.invoke(IPC_CHANNELS.KHATA_DELETE_PARTY, { id }),
+    getStatement: (partyId) => ipcRenderer.invoke(IPC_CHANNELS.KHATA_GET_STATEMENT, { partyId }),
+    recordPayment: (input) => ipcRenderer.invoke(IPC_CHANNELS.KHATA_RECORD_PAYMENT, input),
+    voidPayment: (input) => ipcRenderer.invoke(IPC_CHANNELS.KHATA_VOID_PAYMENT, input),
+    getSummary: () => ipcRenderer.invoke(IPC_CHANNELS.KHATA_GET_SUMMARY),
   },
 };
 

@@ -39,6 +39,12 @@ export function DashboardView() {
     enabled: Boolean(workspace),
   });
 
+  const { data: khataSummary } = useQuery({
+    queryKey: ['khata', 'summary'],
+    queryFn: () => window.axiom.khata.getSummary(),
+    enabled: Boolean(workspace),
+  });
+
   const requireIsBlocked =
     typeof (window as unknown as Record<string, unknown>)['require'] === 'undefined';
   const bridgeActive = typeof window.axiom?.system?.getHealth === 'function';
@@ -89,17 +95,36 @@ export function DashboardView() {
         </div>
       </section>
 
-      {/* Live Inventory Snapshot */}
-      {invSummary && (
-        <div className="grid gap-4 sm:grid-cols-3">
+      {/* Live Khata & Inventory KPI Snapshot */}
+      {(invSummary || khataSummary) && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <button
             type="button"
-            onClick={() => setActiveRoute('inventory')}
+            onClick={() => setActiveRoute('parties')}
             className="rounded-3xl border border-outline-variant bg-surface-container-low p-4 text-left transition-colors hover:bg-surface-container"
           >
-            <div className="text-xs font-medium text-on-surface-variant">Active Catalog SKUs</div>
-            <div className="mt-1 tabular-nums text-2xl font-semibold text-on-surface">
-              {invSummary.totalItems}
+            <div className="text-xs font-medium text-on-surface-variant">
+              To Receive (Lena Hai)
+            </div>
+            <div className="mt-1 tabular-nums text-2xl font-semibold text-receivable">
+              {formatPaiseToInr(khataSummary?.totalReceivablePaise ?? 0)}
+            </div>
+            <div className="mt-1 text-[11px] text-on-surface-variant">
+              {khataSummary?.customerCount ?? 0} Customers
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveRoute('parties')}
+            className="rounded-3xl border border-outline-variant bg-surface-container-low p-4 text-left transition-colors hover:bg-surface-container"
+          >
+            <div className="text-xs font-medium text-on-surface-variant">To Pay (Dena Hai)</div>
+            <div className="mt-1 tabular-nums text-2xl font-semibold text-payable">
+              {formatPaiseToInr(khataSummary?.totalPayablePaise ?? 0)}
+            </div>
+            <div className="mt-1 text-[11px] text-on-surface-variant">
+              {khataSummary?.supplierCount ?? 0} Suppliers
             </div>
           </button>
 
@@ -109,17 +134,16 @@ export function DashboardView() {
             className="rounded-3xl border border-outline-variant bg-surface-container-low p-4 text-left transition-colors hover:bg-surface-container"
           >
             <div className="flex items-center justify-between text-xs font-medium text-on-surface-variant">
-              <span>Low-Stock Alerts</span>
-              {invSummary.lowStockCount > 0 && (
+              <span>Catalog SKUs / Low Stock</span>
+              {(invSummary?.lowStockCount ?? 0) > 0 && (
                 <AlertTriangle className="h-4 w-4 text-warning" />
               )}
             </div>
-            <div
-              className={`mt-1 tabular-nums text-2xl font-semibold ${
-                invSummary.lowStockCount > 0 ? 'text-warning' : 'text-on-surface'
-              }`}
-            >
-              {invSummary.lowStockCount}
+            <div className="mt-1 tabular-nums text-2xl font-semibold text-on-surface">
+              {invSummary?.totalItems ?? 0}
+              <span className="ml-2 text-sm font-medium text-warning">
+                ({invSummary?.lowStockCount ?? 0} low)
+              </span>
             </div>
           </button>
 
@@ -127,8 +151,8 @@ export function DashboardView() {
             <div className="text-xs font-medium text-on-surface-variant">
               Inventory Value (Cost)
             </div>
-            <div className="mt-1 tabular-nums text-2xl font-semibold text-receivable">
-              {formatPaiseToInr(invSummary.totalStockValuePaise)}
+            <div className="mt-1 tabular-nums text-2xl font-semibold text-on-surface">
+              {formatPaiseToInr(invSummary?.totalStockValuePaise ?? 0)}
             </div>
           </div>
         </div>

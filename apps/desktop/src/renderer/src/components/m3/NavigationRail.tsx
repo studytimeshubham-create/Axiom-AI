@@ -27,7 +27,7 @@ interface NavDestination {
 export const NAV_DESTINATIONS: NavDestination[] = [
   { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
   { id: 'billing', label: 'Sales Billing', shortLabel: 'Billing', icon: ReceiptIndianRupee, sliceBadge: 'S4' },
-  { id: 'parties', label: 'Parties (Khata)', shortLabel: 'Khata', icon: BookOpen, sliceBadge: 'S3' },
+  { id: 'parties', label: 'Parties (Khata)', shortLabel: 'Khata', icon: BookOpen },
   { id: 'purchases', label: 'Purchases & PO', shortLabel: 'Purchases', icon: ShoppingBag, sliceBadge: 'S6' },
   { id: 'inventory', label: 'Inventory', shortLabel: 'Stock', icon: Package },
   { id: 'ocr-queue', label: 'OCR Queue', shortLabel: 'OCR', icon: ScanText, sliceBadge: 'S12' },

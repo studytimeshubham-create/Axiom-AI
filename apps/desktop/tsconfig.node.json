@@ -9,6 +9,7 @@
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "tests/database.test.ts",
-    "tests/inventory.test.ts"
+    "tests/inventory.test.ts",
+    "tests/ledgerKhata.test.ts"
   ]
 }
