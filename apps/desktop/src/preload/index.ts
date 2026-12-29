@@ -3,18 +3,24 @@ import {
   IPC_CHANNELS,
   type AdjustStockInput,
   type AllowedSettingKey,
+  type ConvertEstimateInput,
   type CreateItemInput,
   type CreatePartyInput,
+  type CreateSalesDocumentInput,
   type InventorySummaryDto,
   type ItemWithStockDto,
   type KhataSummaryDto,
   type ListItemsInput,
   type ListPartiesInput,
+  type ListSalesDocumentsInput,
   type PartyStatementDto,
   type PartyWithBalanceDto,
   type RecordPaymentInput,
+  type SalesDocumentDto,
+  type SalesSummaryDto,
   type SaveWorkspaceInput,
   type SearchAutocompleteInput,
+  type SettleInvoicePaymentInput,
   type StockMovementDto,
   type SystemHealth,
   type ThemeMode,
@@ -22,6 +28,7 @@ import {
   type UpdatePartyInput,
   type UploadLogoInput,
   type VoidPaymentInput,
+  type VoidSalesDocumentInput,
   type WorkspaceDto,
 } from '@axiom/shared/ipc';
 
@@ -64,6 +71,15 @@ export interface AxiomBridge {
     ) => Promise<{ reversalEntryId: string; party: PartyWithBalanceDto }>;
     getSummary: () => Promise<KhataSummaryDto>;
   };
+  billing: {
+    listDocuments: (input?: ListSalesDocumentsInput) => Promise<SalesDocumentDto[]>;
+    getDocument: (documentId: string) => Promise<SalesDocumentDto>;
+    createDocument: (input: CreateSalesDocumentInput) => Promise<SalesDocumentDto>;
+    convertEstimate: (input: ConvertEstimateInput) => Promise<SalesDocumentDto>;
+    settlePayment: (input: SettleInvoicePaymentInput) => Promise<SalesDocumentDto>;
+    voidDocument: (input: VoidSalesDocumentInput) => Promise<SalesDocumentDto>;
+    getSummary: () => Promise<SalesSummaryDto>;
+  };
 }
 
 const axiomBridge: AxiomBridge = {
@@ -100,6 +116,16 @@ const axiomBridge: AxiomBridge = {
     recordPayment: (input) => ipcRenderer.invoke(IPC_CHANNELS.KHATA_RECORD_PAYMENT, input),
     voidPayment: (input) => ipcRenderer.invoke(IPC_CHANNELS.KHATA_VOID_PAYMENT, input),
     getSummary: () => ipcRenderer.invoke(IPC_CHANNELS.KHATA_GET_SUMMARY),
+  },
+  billing: {
+    listDocuments: (input) => ipcRenderer.invoke(IPC_CHANNELS.BILLING_LIST_DOCUMENTS, input ?? {}),
+    getDocument: (documentId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.BILLING_GET_DOCUMENT, { documentId }),
+    createDocument: (input) => ipcRenderer.invoke(IPC_CHANNELS.BILLING_CREATE_DOCUMENT, input),
+    convertEstimate: (input) => ipcRenderer.invoke(IPC_CHANNELS.BILLING_CONVERT_ESTIMATE, input),
+    settlePayment: (input) => ipcRenderer.invoke(IPC_CHANNELS.BILLING_SETTLE_PAYMENT, input),
+    voidDocument: (input) => ipcRenderer.invoke(IPC_CHANNELS.BILLING_VOID_DOCUMENT, input),
+    getSummary: () => ipcRenderer.invoke(IPC_CHANNELS.BILLING_GET_SUMMARY),
   },
 };
 

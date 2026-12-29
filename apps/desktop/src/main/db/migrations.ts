@@ -212,4 +212,90 @@ export const LOCAL_MIGRATIONS: SqlMigration[] = [
       );
     `,
   },
+  {
+    id: '0004_sales_documents',
+    sql: `
+      CREATE TABLE IF NOT EXISTS document_sequences (
+        id TEXT PRIMARY KEY NOT NULL,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        doc_type TEXT NOT NULL,
+        fy_code TEXT NOT NULL,
+        last_seq INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS documents (
+        id TEXT PRIMARY KEY NOT NULL,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        doc_type TEXT NOT NULL,
+        doc_number TEXT NOT NULL,
+        fy_code TEXT NOT NULL,
+        doc_date INTEGER NOT NULL,
+        party_id TEXT REFERENCES parties(id) ON DELETE RESTRICT,
+        party_name_snapshot TEXT NOT NULL,
+        party_gstin_snapshot TEXT,
+        place_of_supply_state TEXT NOT NULL,
+        is_interstate INTEGER NOT NULL DEFAULT 0,
+        is_rcm INTEGER NOT NULL DEFAULT 0,
+        taxpayer_type_snapshot TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'POSTED',
+        source_doc_id TEXT,
+        subtotal_paise INTEGER NOT NULL DEFAULT 0,
+        discount_paise INTEGER NOT NULL DEFAULT 0,
+        taxable_value_paise INTEGER NOT NULL DEFAULT 0,
+        cgst_paise INTEGER NOT NULL DEFAULT 0,
+        sgst_paise INTEGER NOT NULL DEFAULT 0,
+        igst_paise INTEGER NOT NULL DEFAULT 0,
+        cess_paise INTEGER NOT NULL DEFAULT 0,
+        round_off_paise INTEGER NOT NULL DEFAULT 0,
+        grand_total_paise INTEGER NOT NULL DEFAULT 0,
+        amount_paid_paise INTEGER NOT NULL DEFAULT 0,
+        itc_eligibility TEXT NOT NULL DEFAULT 'NA',
+        journal_entry_id TEXT,
+        reversal_entry_id TEXT,
+        irn TEXT,
+        irn_ack_no TEXT,
+        irn_ack_date TEXT,
+        irn_qr_string TEXT,
+        pdf_blob_key TEXT,
+        notes TEXT NOT NULL DEFAULT '',
+        hlc_ts TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_documents_workspace_date
+        ON documents(workspace_id, doc_date);
+      CREATE INDEX IF NOT EXISTS idx_documents_workspace_party
+        ON documents(workspace_id, party_id);
+      CREATE INDEX IF NOT EXISTS idx_documents_workspace_type_fy
+        ON documents(workspace_id, doc_type, fy_code);
+
+      CREATE TABLE IF NOT EXISTS document_lines (
+        id TEXT PRIMARY KEY NOT NULL,
+        document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        line_index INTEGER NOT NULL,
+        item_id TEXT REFERENCES items(id) ON DELETE SET NULL,
+        description TEXT NOT NULL,
+        hsn_sac TEXT NOT NULL DEFAULT '',
+        qty_milli INTEGER NOT NULL CHECK (qty_milli > 0),
+        unit TEXT NOT NULL DEFAULT 'PCS',
+        unit_price_paise INTEGER NOT NULL CHECK (unit_price_paise >= 0),
+        discount_type TEXT NOT NULL DEFAULT 'FLAT',
+        discount_value INTEGER NOT NULL DEFAULT 0,
+        discount_paise INTEGER NOT NULL DEFAULT 0,
+        tax_inclusive INTEGER NOT NULL DEFAULT 0,
+        taxable_value_paise INTEGER NOT NULL,
+        gst_rate_bps INTEGER NOT NULL DEFAULT 0,
+        cess_rate_bps INTEGER NOT NULL DEFAULT 0,
+        cgst_paise INTEGER NOT NULL DEFAULT 0,
+        sgst_paise INTEGER NOT NULL DEFAULT 0,
+        igst_paise INTEGER NOT NULL DEFAULT 0,
+        cess_paise INTEGER NOT NULL DEFAULT 0,
+        line_total_paise INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_document_lines_doc
+        ON document_lines(document_id);
+    `,
+  },
 ];

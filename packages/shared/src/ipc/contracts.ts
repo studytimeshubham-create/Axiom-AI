@@ -29,6 +29,14 @@ export const IPC_CHANNELS = {
   KHATA_RECORD_PAYMENT: 'khata:recordPayment',
   KHATA_VOID_PAYMENT: 'khata:voidPayment',
   KHATA_GET_SUMMARY: 'khata:getSummary',
+
+  BILLING_LIST_DOCUMENTS: 'billing:listDocuments',
+  BILLING_GET_DOCUMENT: 'billing:getDocument',
+  BILLING_CREATE_DOCUMENT: 'billing:createDocument',
+  BILLING_CONVERT_ESTIMATE: 'billing:convertEstimate',
+  BILLING_SETTLE_PAYMENT: 'billing:settlePayment',
+  BILLING_VOID_DOCUMENT: 'billing:voidDocument',
+  BILLING_GET_SUMMARY: 'billing:getSummary',
 } as const;
 
 export const ThemeModeSchema = z.enum(['light', 'dark']);
@@ -457,3 +465,162 @@ export const KhataSummaryDtoSchema = z.object({
   payableAgeing: AgeingBucketsDtoSchema,
 });
 export type KhataSummaryDto = z.infer<typeof KhataSummaryDtoSchema>;
+
+/* ─────────────────────────── Slice 4: Sales Billing & GST Documents ─────────────────────────── */
+
+export const SalesDocTypeSchema = z.enum([
+  'TAX_INVOICE',
+  'BILL_OF_SUPPLY',
+  'ESTIMATE',
+  'CREDIT_NOTE',
+  'DEBIT_NOTE',
+]);
+export type SalesDocType = z.infer<typeof SalesDocTypeSchema>;
+
+export const DocumentStatusSchema = z.enum([
+  'DRAFT',
+  'POSTED',
+  'PARTIALLY_PAID',
+  'PAID',
+  'VOIDED',
+  'CONVERTED',
+]);
+export type DocumentStatus = z.infer<typeof DocumentStatusSchema>;
+
+export const DiscountTypeSchema = z.enum(['FLAT', 'PERCENT']);
+
+export const CreateDocumentLineInputSchema = z.object({
+  itemId: z.string().nullable().optional(),
+  description: z.string().trim().min(1, 'Line description is required').max(200),
+  hsnSac: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || /^[0-9]{4,8}$/.test(v), 'HSN/SAC must be 4 to 8 digits')
+    .default(''),
+  qtyMilli: z.number().int().positive('Quantity must be greater than 0'),
+  unit: ItemUnitSchema.default('PCS'),
+  unitPricePaise: z.number().int().min(0),
+  discountType: DiscountTypeSchema.default('FLAT'),
+  discountValue: z.number().int().min(0).default(0),
+  gstRateBps: z.number().int().min(0).max(2800).default(0),
+  cessRateBps: z.number().int().min(0).max(10000).default(0),
+  taxInclusive: z.boolean().default(false),
+});
+export type CreateDocumentLineInput = z.infer<typeof CreateDocumentLineInputSchema>;
+
+export const CreateSalesDocumentInputSchema = z.object({
+  docType: SalesDocTypeSchema,
+  docDate: z.number().int().optional(),
+  partyId: z.string().nullable().optional(),
+  walkInPartyName: z.string().trim().max(120).optional(),
+  placeOfSupplyState: z.string().regex(/^[0-9]{2}$/, 'Invalid Place of Supply state code').optional(),
+  isRcm: z.boolean().default(false),
+  applyRoundOff: z.boolean().default(true),
+  sourceDocId: z.string().nullable().optional(),
+  amountPaidPaise: z.number().int().min(0).default(0),
+  paymentMode: PaymentModeSchema.default('CASH'),
+  paymentReferenceNo: z.string().trim().max(80).default(''),
+  notes: z.string().trim().max(400).default(''),
+  lines: z.array(CreateDocumentLineInputSchema).min(1, 'Add at least one line item'),
+});
+export type CreateSalesDocumentInput = z.infer<typeof CreateSalesDocumentInputSchema>;
+
+export const ListSalesDocumentsInputSchema = z.object({
+  query: z.string().trim().max(120).optional(),
+  docType: z.enum(['ALL', 'TAX_INVOICE', 'BILL_OF_SUPPLY', 'ESTIMATE', 'CREDIT_NOTE', 'DEBIT_NOTE']).optional(),
+  status: z.enum(['ALL', 'POSTED', 'PARTIALLY_PAID', 'PAID', 'VOIDED', 'CONVERTED']).optional(),
+  limit: z.number().int().min(1).max(300).optional(),
+});
+export type ListSalesDocumentsInput = z.infer<typeof ListSalesDocumentsInputSchema>;
+
+export const ConvertEstimateInputSchema = z.object({
+  estimateId: z.string().min(1),
+  amountPaidPaise: z.number().int().min(0).default(0),
+  paymentMode: PaymentModeSchema.default('CASH'),
+  paymentReferenceNo: z.string().trim().max(80).default(''),
+});
+export type ConvertEstimateInput = z.infer<typeof ConvertEstimateInputSchema>;
+
+export const SettleInvoicePaymentInputSchema = z.object({
+  documentId: z.string().min(1),
+  amountPaise: z.number().int().positive('Payment amount must be greater than ₹0'),
+  mode: PaymentModeSchema.default('CASH'),
+  paymentDate: z.number().int().optional(),
+  referenceNo: z.string().trim().max(80).default(''),
+  notes: z.string().trim().max(240).default(''),
+});
+export type SettleInvoicePaymentInput = z.infer<typeof SettleInvoicePaymentInputSchema>;
+
+export const VoidSalesDocumentInputSchema = z.object({
+  documentId: z.string().min(1),
+  reason: z.string().trim().min(1, 'Reason for voiding is required').max(200).default('Voided by user'),
+});
+export type VoidSalesDocumentInput = z.infer<typeof VoidSalesDocumentInputSchema>;
+
+export const DocumentLineDtoSchema = z.object({
+  id: z.string(),
+  lineIndex: z.number().int(),
+  itemId: z.string().nullable(),
+  description: z.string(),
+  hsnSac: z.string(),
+  qtyMilli: z.number().int(),
+  unit: ItemUnitSchema,
+  unitPricePaise: z.number().int(),
+  discountType: DiscountTypeSchema,
+  discountValue: z.number().int(),
+  discountPaise: z.number().int(),
+  taxInclusive: z.boolean(),
+  taxableValuePaise: z.number().int(),
+  gstRateBps: z.number().int(),
+  cessRateBps: z.number().int(),
+  cgstPaise: z.number().int(),
+  sgstPaise: z.number().int(),
+  igstPaise: z.number().int(),
+  cessPaise: z.number().int(),
+  lineTotalPaise: z.number().int(),
+});
+export type DocumentLineDto = z.infer<typeof DocumentLineDtoSchema>;
+
+export const SalesDocumentDtoSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  docType: SalesDocTypeSchema,
+  docNumber: z.string(),
+  fyCode: z.string(),
+  docDate: z.number().int(),
+  partyId: z.string().nullable(),
+  partyName: z.string(),
+  partyGstin: z.string().nullable(),
+  placeOfSupplyState: z.string(),
+  isInterstate: z.boolean(),
+  isRcm: z.boolean(),
+  taxpayerTypeSnapshot: TaxpayerTypeSchema,
+  status: DocumentStatusSchema,
+  sourceDocId: z.string().nullable(),
+  subtotalPaise: z.number().int(),
+  discountPaise: z.number().int(),
+  taxableValuePaise: z.number().int(),
+  cgstPaise: z.number().int(),
+  sgstPaise: z.number().int(),
+  igstPaise: z.number().int(),
+  cessPaise: z.number().int(),
+  roundOffPaise: z.number().int(),
+  grandTotalPaise: z.number().int(),
+  amountPaidPaise: z.number().int(),
+  balanceDuePaise: z.number().int(),
+  notes: z.string(),
+  lines: z.array(DocumentLineDtoSchema),
+  createdAt: z.number().int(),
+});
+export type SalesDocumentDto = z.infer<typeof SalesDocumentDtoSchema>;
+
+export const SalesSummaryDtoSchema = z.object({
+  totalInvoicesCount: z.number().int(),
+  todaySalesPaise: z.number().int(),
+  monthSalesPaise: z.number().int(),
+  totalSalesPaise: z.number().int(),
+  totalCollectedPaise: z.number().int(),
+  totalUnpaidPaise: z.number().int(),
+  openEstimatesCount: z.number().int(),
+});
+export type SalesSummaryDto = z.infer<typeof SalesSummaryDtoSchema>;

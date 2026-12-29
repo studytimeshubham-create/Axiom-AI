@@ -286,3 +286,106 @@ export type JournalEntryRow = typeof journalEntries.$inferSelect;
 export type JournalLineRow = typeof journalLines.$inferSelect;
 export type PaymentRow = typeof payments.$inferSelect;
 export type PartyBalanceCacheRow = typeof partyBalanceCache.$inferSelect;
+
+/* ─────────────────────────── Slice 4: Sales & Purchase Documents ─────────────────────────── */
+
+/**
+ * FY-scoped sequential counter per document type (e.g. INV/26-27/0001).
+ */
+export const documentSequences = sqliteTable('document_sequences', {
+  id: text('id').primaryKey(), // "<workspace_id>:<doc_type>:<fy_code>"
+  workspaceId: text('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  docType: text('doc_type').notNull(),
+  fyCode: text('fy_code').notNull(),
+  lastSeq: integer('last_seq').notNull().default(0),
+});
+
+/**
+ * Unified Sales & Purchase documents table.
+ * Slice 4 uses TAX_INVOICE, BILL_OF_SUPPLY, ESTIMATE, CREDIT_NOTE, DEBIT_NOTE;
+ * Slice 6 adds PURCHASE_ORDER & PURCHASE_BILL.
+ */
+export const documents = sqliteTable(
+  'documents',
+  {
+    id: text('id').primaryKey(), // UUIDv7
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    docType: text('doc_type').notNull(),
+    docNumber: text('doc_number').notNull(),
+    fyCode: text('fy_code').notNull(),
+    docDate: integer('doc_date').notNull(),
+    partyId: text('party_id').references(() => parties.id, { onDelete: 'restrict' }),
+    partyNameSnapshot: text('party_name_snapshot').notNull(),
+    partyGstinSnapshot: text('party_gstin_snapshot'),
+    placeOfSupplyState: text('place_of_supply_state').notNull(),
+    isInterstate: integer('is_interstate').notNull().default(0),
+    isRcm: integer('is_rcm').notNull().default(0),
+    taxpayerTypeSnapshot: text('taxpayer_type_snapshot').notNull(),
+    status: text('status').notNull().default('POSTED'), // DRAFT | POSTED | PARTIALLY_PAID | PAID | VOIDED | CONVERTED
+    sourceDocId: text('source_doc_id'),
+    subtotalPaise: integer('subtotal_paise').notNull().default(0),
+    discountPaise: integer('discount_paise').notNull().default(0),
+    taxableValuePaise: integer('taxable_value_paise').notNull().default(0),
+    cgstPaise: integer('cgst_paise').notNull().default(0),
+    sgstPaise: integer('sgst_paise').notNull().default(0),
+    igstPaise: integer('igst_paise').notNull().default(0),
+    cessPaise: integer('cess_paise').notNull().default(0),
+    roundOffPaise: integer('round_off_paise').notNull().default(0),
+    grandTotalPaise: integer('grand_total_paise').notNull().default(0),
+    amountPaidPaise: integer('amount_paid_paise').notNull().default(0),
+    itcEligibility: text('itc_eligibility').notNull().default('NA'), // ELIGIBLE | INELIGIBLE | NA
+    journalEntryId: text('journal_entry_id'),
+    reversalEntryId: text('reversal_entry_id'),
+    irn: text('irn'),
+    irnAckNo: text('irn_ack_no'),
+    irnAckDate: text('irn_ack_date'),
+    irnQrString: text('irn_qr_string'),
+    pdfBlobKey: text('pdf_blob_key'),
+    notes: text('notes').notNull().default(''),
+    hlcTs: text('hlc_ts').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_documents_workspace_date').on(table.workspaceId, table.docDate),
+    index('idx_documents_workspace_party').on(table.workspaceId, table.partyId),
+    index('idx_documents_workspace_type_fy').on(table.workspaceId, table.docType, table.fyCode),
+  ],
+);
+
+export const documentLines = sqliteTable(
+  'document_lines',
+  {
+    id: text('id').primaryKey(), // UUIDv7
+    documentId: text('document_id')
+      .notNull()
+      .references(() => documents.id, { onDelete: 'cascade' }),
+    lineIndex: integer('line_index').notNull(),
+    itemId: text('item_id').references(() => items.id, { onDelete: 'set null' }),
+    description: text('description').notNull(),
+    hsnSac: text('hsn_sac').notNull().default(''),
+    qtyMilli: integer('qty_milli').notNull(),
+    unit: text('unit').notNull().default('PCS'),
+    unitPricePaise: integer('unit_price_paise').notNull(),
+    discountType: text('discount_type').notNull().default('FLAT'), // FLAT | PERCENT
+    discountValue: integer('discount_value').notNull().default(0),
+    discountPaise: integer('discount_paise').notNull().default(0),
+    taxInclusive: integer('tax_inclusive').notNull().default(0),
+    taxableValuePaise: integer('taxable_value_paise').notNull(),
+    gstRateBps: integer('gst_rate_bps').notNull().default(0),
+    cessRateBps: integer('cess_rate_bps').notNull().default(0),
+    cgstPaise: integer('cgst_paise').notNull().default(0),
+    sgstPaise: integer('sgst_paise').notNull().default(0),
+    igstPaise: integer('igst_paise').notNull().default(0),
+    cessPaise: integer('cess_paise').notNull().default(0),
+    lineTotalPaise: integer('line_total_paise').notNull(),
+  },
+  (table) => [index('idx_document_lines_doc').on(table.documentId)],
+);
+
+export type DocumentRow = typeof documents.$inferSelect;
+export type DocumentLineRow = typeof documentLines.$inferSelect;

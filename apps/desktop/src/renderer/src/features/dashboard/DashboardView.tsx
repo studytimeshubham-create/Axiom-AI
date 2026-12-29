@@ -45,6 +45,12 @@ export function DashboardView() {
     enabled: Boolean(workspace),
   });
 
+  const { data: salesSummary } = useQuery({
+    queryKey: ['billing', 'summary'],
+    queryFn: () => window.axiom.billing.getSummary(),
+    enabled: Boolean(workspace),
+  });
+
   const requireIsBlocked =
     typeof (window as unknown as Record<string, unknown>)['require'] === 'undefined';
   const bridgeActive = typeof window.axiom?.system?.getHealth === 'function';
@@ -75,21 +81,27 @@ export function DashboardView() {
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setActiveRoute('inventory')}
+              onClick={() => setActiveRoute('billing')}
               className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
             >
-              <Package className="h-4 w-4" />
-              <span>Open Inventory</span>
+              <span>New Invoice</span>
               <ArrowRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveRoute('inventory')}
+              className="inline-flex items-center gap-2 rounded-full border border-on-primary-container/25 px-4 py-2.5 text-sm font-medium transition-opacity hover:opacity-85"
+            >
+              <Package className="h-4 w-4" />
+              <span>Inventory</span>
             </button>
             <button
               type="button"
               onClick={() => void refetch()}
               disabled={isFetching}
-              className="inline-flex items-center gap-2 rounded-full border border-on-primary-container/25 px-4 py-2.5 text-sm font-medium transition-opacity hover:opacity-85 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-full border border-on-primary-container/25 px-3 py-2.5 text-sm font-medium transition-opacity hover:opacity-85 disabled:opacity-60"
             >
               <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
             </button>
           </div>
         </div>
@@ -147,14 +159,21 @@ export function DashboardView() {
             </div>
           </button>
 
-          <div className="rounded-3xl border border-outline-variant bg-surface-container-low p-4">
+          <button
+            type="button"
+            onClick={() => setActiveRoute('billing')}
+            className="rounded-3xl border border-outline-variant bg-surface-container-low p-4 text-left transition-colors hover:bg-surface-container"
+          >
             <div className="text-xs font-medium text-on-surface-variant">
-              Inventory Value (Cost)
+              Today&apos;s Sales ({salesSummary?.totalInvoicesCount ?? 0} bills)
             </div>
             <div className="mt-1 tabular-nums text-2xl font-semibold text-on-surface">
-              {formatPaiseToInr(invSummary?.totalStockValuePaise ?? 0)}
+              {formatPaiseToInr(salesSummary?.todaySalesPaise ?? 0)}
             </div>
-          </div>
+            <div className="mt-1 text-[11px] text-on-surface-variant">
+              Month: {formatPaiseToInr(salesSummary?.monthSalesPaise ?? 0)}
+            </div>
+          </button>
         </div>
       )}
 

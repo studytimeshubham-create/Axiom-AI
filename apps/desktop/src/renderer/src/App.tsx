@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { NavigationRail } from './components/m3/NavigationRail';
 import { TopAppBar } from './components/m3/TopAppBar';
+import { SalesBillingView } from './features/billing/SalesBillingView';
 import { DashboardView } from './features/dashboard/DashboardView';
 import { InventoryView } from './features/inventory/InventoryView';
 import { PartiesKhataView } from './features/khata/PartiesKhataView';
@@ -69,6 +70,8 @@ function Shell() {
     switch (activeRoute) {
       case 'dashboard':
         return <DashboardView />;
+      case 'billing':
+        return <SalesBillingView />;
       case 'inventory':
         return <InventoryView />;
       case 'parties':

@@ -10,6 +10,7 @@
     "src/preload/**/*.ts",
     "tests/database.test.ts",
     "tests/inventory.test.ts",
-    "tests/ledgerKhata.test.ts"
+    "tests/ledgerKhata.test.ts",
+    "tests/billing.test.ts"
   ]
 }

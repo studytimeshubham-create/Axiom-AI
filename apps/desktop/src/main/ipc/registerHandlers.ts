@@ -5,17 +5,22 @@ import {
   SetSettingInputSchema,
   SystemHealthSchema,
   type AdjustStockInput,
+  type ConvertEstimateInput,
   type CreateItemInput,
   type CreatePartyInput,
+  type CreateSalesDocumentInput,
   type ListItemsInput,
   type ListPartiesInput,
+  type ListSalesDocumentsInput,
   type RecordPaymentInput,
   type SaveWorkspaceInput,
   type SearchAutocompleteInput,
+  type SettleInvoicePaymentInput,
   type UpdateItemInput,
   type UpdatePartyInput,
   type UploadLogoInput,
   type VoidPaymentInput,
+  type VoidSalesDocumentInput,
 } from '@axiom/shared/ipc';
 import { getLocalSetting, setLocalSetting, type DatabaseContext } from '../db/database';
 import type { BlobStorageAdapter } from '../storage/blobStore';
@@ -45,6 +50,15 @@ import {
   updateParty,
   voidPayment,
 } from '../domain/khataService';
+import {
+  convertEstimateToInvoice,
+  createSalesDocument,
+  getSalesDocument,
+  getSalesSummary,
+  listSalesDocuments,
+  settleInvoicePayment,
+  voidSalesDocument,
+} from '../domain/billingService';
 
 export interface HandlerDeps {
   dbCtx: DatabaseContext;
@@ -166,4 +180,32 @@ export function registerIpcHandlers({
   );
 
   ipcMain.handle(IPC_CHANNELS.KHATA_GET_SUMMARY, () => getKhataSummary(dbCtx));
+
+  /* ── Sales Billing & GST Documents ── */
+  ipcMain.handle(IPC_CHANNELS.BILLING_LIST_DOCUMENTS, (_event, rawInput: unknown) =>
+    listSalesDocuments(dbCtx, (rawInput ?? {}) as ListSalesDocumentsInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.BILLING_GET_DOCUMENT, (_event, rawInput: unknown) => {
+    const { documentId } = rawInput as { documentId: string };
+    return getSalesDocument(dbCtx, documentId);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.BILLING_CREATE_DOCUMENT, (_event, rawInput: unknown) =>
+    createSalesDocument(dbCtx, rawInput as CreateSalesDocumentInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.BILLING_CONVERT_ESTIMATE, (_event, rawInput: unknown) =>
+    convertEstimateToInvoice(dbCtx, rawInput as ConvertEstimateInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.BILLING_SETTLE_PAYMENT, (_event, rawInput: unknown) =>
+    settleInvoicePayment(dbCtx, rawInput as SettleInvoicePaymentInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.BILLING_VOID_DOCUMENT, (_event, rawInput: unknown) =>
+    voidSalesDocument(dbCtx, rawInput as VoidSalesDocumentInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.BILLING_GET_SUMMARY, () => getSalesSummary(dbCtx));
 }
