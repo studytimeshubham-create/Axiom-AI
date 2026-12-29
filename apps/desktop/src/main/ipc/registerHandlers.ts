@@ -5,6 +5,7 @@ import {
   SetSettingInputSchema,
   SystemHealthSchema,
   type AdjustStockInput,
+  type AttachManualIrnInput,
   type ConvertEstimateInput,
   type CreateExpenseInput,
   type CreateItemInput,
@@ -13,6 +14,10 @@ import {
   type CreatePurchaseOrderInput,
   type CreateSalesDocumentInput,
   type DateRangeInput,
+  type ExportGstr1Input,
+  type ExportGstr3bInput,
+  type ExportNicEInvoiceInput,
+  type GstPeriodInput,
   type InvoicePdfRequest,
   type ListItemsInput,
   type ListPartiesInput,
@@ -89,6 +94,13 @@ import {
   listExpenses,
   voidExpense,
 } from '../domain/reportsService';
+import {
+  attachManualIrn,
+  exportGstr1WithDialog,
+  exportGstr3bWithDialog,
+  exportNicEInvoiceWithDialog,
+  getGstPeriodReport,
+} from '../domain/gstComplianceService';
 
 export interface HandlerDeps {
   dbCtx: DatabaseContext;
@@ -308,5 +320,26 @@ export function registerIpcHandlers({
 
   ipcMain.handle(IPC_CHANNELS.REPORTS_GET_PNL, (_event, rawInput: unknown) =>
     getProfitAndLoss(dbCtx, (rawInput ?? {}) as DateRangeInput),
+  );
+
+  /* ── Export-Only GST Compliance & Manual IRN ── */
+  ipcMain.handle(IPC_CHANNELS.GST_GET_PERIOD_REPORT, (_event, rawInput: unknown) =>
+    getGstPeriodReport(dbCtx, rawInput as GstPeriodInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.GST_EXPORT_GSTR1, (_event, rawInput: unknown) =>
+    exportGstr1WithDialog(dbCtx, rawInput as ExportGstr1Input),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.GST_EXPORT_GSTR3B, (_event, rawInput: unknown) =>
+    exportGstr3bWithDialog(dbCtx, rawInput as ExportGstr3bInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.GST_EXPORT_NIC_EINVOICE, (_event, rawInput: unknown) =>
+    exportNicEInvoiceWithDialog(dbCtx, rawInput as ExportNicEInvoiceInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.GST_ATTACH_MANUAL_IRN, (_event, rawInput: unknown) =>
+    attachManualIrn(dbCtx, rawInput as AttachManualIrnInput),
   );
 }

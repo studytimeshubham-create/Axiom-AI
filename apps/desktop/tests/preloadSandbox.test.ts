@@ -58,6 +58,7 @@ describe('Sandboxed Electron Preload Bridge', () => {
     expect(res.namespaces).toEqual([
       'billing',
       'expenses',
+      'gst',
       'inventory',
       'khata',
       'pdf',

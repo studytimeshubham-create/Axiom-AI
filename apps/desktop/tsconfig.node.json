@@ -14,6 +14,7 @@
     "tests/billing.test.ts",
     "tests/invoicePdf.test.ts",
     "tests/preloadSandbox.test.ts",
-    "tests/purchasesAndReports.test.ts"
+    "tests/purchasesAndReports.test.ts",
+    "tests/gstExports.test.ts"
   ]
 }

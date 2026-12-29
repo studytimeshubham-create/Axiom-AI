@@ -31,7 +31,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   { id: 'purchases', label: 'Purchases & Books', shortLabel: 'Purchases', icon: ShoppingBag },
   { id: 'inventory', label: 'Inventory', shortLabel: 'Stock', icon: Package },
   { id: 'ocr-queue', label: 'OCR Queue', shortLabel: 'OCR', icon: ScanText, sliceBadge: 'S12' },
-  { id: 'gst-reports', label: 'GST & Reports', shortLabel: 'GST', icon: FileSpreadsheet, sliceBadge: 'S7' },
+  { id: 'gst-reports', label: 'GST & Reports', shortLabel: 'GST', icon: FileSpreadsheet },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
 ];
 

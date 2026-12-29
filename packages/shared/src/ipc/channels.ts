@@ -58,4 +58,10 @@ export const IPC_CHANNELS = {
 
   REPORTS_GET_DAYBOOK: 'reports:getDaybook',
   REPORTS_GET_PNL: 'reports:getPnL',
+
+  GST_GET_PERIOD_REPORT: 'gst:getPeriodReport',
+  GST_EXPORT_GSTR1: 'gst:exportGstr1',
+  GST_EXPORT_GSTR3B: 'gst:exportGstr3b',
+  GST_EXPORT_NIC_EINVOICE: 'gst:exportNicEInvoice',
+  GST_ATTACH_MANUAL_IRN: 'gst:attachManualIrn',
 } as const;

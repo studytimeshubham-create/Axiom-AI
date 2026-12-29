@@ -4,6 +4,7 @@ import { NavigationRail } from './components/m3/NavigationRail';
 import { TopAppBar } from './components/m3/TopAppBar';
 import { SalesBillingView } from './features/billing/SalesBillingView';
 import { DashboardView } from './features/dashboard/DashboardView';
+import { GstComplianceView } from './features/gst/GstComplianceView';
 import { InventoryView } from './features/inventory/InventoryView';
 import { PartiesKhataView } from './features/khata/PartiesKhataView';
 import { PurchasesHubView } from './features/purchases/PurchasesHubView';
@@ -79,6 +80,8 @@ function Shell() {
         return <PartiesKhataView />;
       case 'purchases':
         return <PurchasesHubView />;
+      case 'gst-reports':
+        return <GstComplianceView />;
       case 'settings':
         return <SettingsView />;
       default:

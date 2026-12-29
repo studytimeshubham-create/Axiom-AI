@@ -820,3 +820,45 @@ export const ProfitAndLossDtoSchema = z.object({
   eligibleInputItcPaise: z.number().int(),
 });
 export type ProfitAndLossDto = z.infer<typeof ProfitAndLossDtoSchema>;
+
+/* ─────────────────────────── Slice 7: Export-Only GST Compliance & IRN ─────────────────────────── */
+
+export const GstPeriodInputSchema = z.object({
+  year: z.number().int().min(2017).max(2100),
+  month: z.number().int().min(1).max(12),
+});
+export type GstPeriodInput = z.infer<typeof GstPeriodInputSchema>;
+
+export const ExportGstr1InputSchema = GstPeriodInputSchema.extend({
+  format: z.enum(['json', 'xlsx', 'csv']),
+});
+export type ExportGstr1Input = z.infer<typeof ExportGstr1InputSchema>;
+
+export const ExportGstr3bInputSchema = GstPeriodInputSchema.extend({
+  format: z.enum(['json', 'xlsx', 'pdf']),
+});
+export type ExportGstr3bInput = z.infer<typeof ExportGstr3bInputSchema>;
+
+export const ExportNicEInvoiceInputSchema = z.object({
+  documentIds: z.array(z.string().min(1)).min(1, 'Select at least one B2B document'),
+});
+export type ExportNicEInvoiceInput = z.infer<typeof ExportNicEInvoiceInputSchema>;
+
+export const AttachManualIrnInputSchema = z.object({
+  documentId: z.string().min(1),
+  irn: z
+    .string()
+    .trim()
+    .min(16, 'IRN must be at least 16 characters (typically 64-char SHA-256 hash)')
+    .max(128),
+  irnAckNo: z.string().trim().min(1, 'Acknowledgement number is required').max(40),
+  irnAckDate: z.string().trim().min(1, 'Acknowledgement date is required').max(32),
+  irnQrString: z.string().trim().min(10, 'Signed QR code string is required').max(4000),
+});
+export type AttachManualIrnInput = z.infer<typeof AttachManualIrnInputSchema>;
+
+export const ExportFileResultSchema = z.object({
+  canceled: z.boolean(),
+  savedPath: z.string().nullable(),
+});
+export type ExportFileResult = z.infer<typeof ExportFileResultSchema>;

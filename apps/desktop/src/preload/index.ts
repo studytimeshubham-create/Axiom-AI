@@ -1,8 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC_CHANNELS } from '@axiom/shared/channels';
+import type { GstPeriodReport } from '@axiom/shared';
 import type {
   AdjustStockInput,
   AllowedSettingKey,
+  AttachManualIrnInput,
   ConvertEstimateInput,
   CreateExpenseInput,
   CreateItemInput,
@@ -13,6 +15,11 @@ import type {
   DateRangeInput,
   DaybookReportDto,
   ExpenseDto,
+  ExportFileResult,
+  ExportGstr1Input,
+  ExportGstr3bInput,
+  ExportNicEInvoiceInput,
+  GstPeriodInput,
   InventorySummaryDto,
   InvoicePdfRequest,
   InvoicePreviewResponse,
@@ -121,6 +128,13 @@ export interface AxiomBridge {
     getDaybook: (range?: DateRangeInput) => Promise<DaybookReportDto>;
     getPnL: (range?: DateRangeInput) => Promise<ProfitAndLossDto>;
   };
+  gst: {
+    getPeriodReport: (input: GstPeriodInput) => Promise<GstPeriodReport>;
+    exportGstr1: (input: ExportGstr1Input) => Promise<ExportFileResult>;
+    exportGstr3b: (input: ExportGstr3bInput) => Promise<ExportFileResult>;
+    exportNicEInvoice: (input: ExportNicEInvoiceInput) => Promise<ExportFileResult>;
+    attachManualIrn: (input: AttachManualIrnInput) => Promise<SalesDocumentDto>;
+  };
 }
 
 const axiomBridge: AxiomBridge = {
@@ -195,6 +209,13 @@ const axiomBridge: AxiomBridge = {
   reports: {
     getDaybook: (range) => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_GET_DAYBOOK, range ?? {}),
     getPnL: (range) => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_GET_PNL, range ?? {}),
+  },
+  gst: {
+    getPeriodReport: (input) => ipcRenderer.invoke(IPC_CHANNELS.GST_GET_PERIOD_REPORT, input),
+    exportGstr1: (input) => ipcRenderer.invoke(IPC_CHANNELS.GST_EXPORT_GSTR1, input),
+    exportGstr3b: (input) => ipcRenderer.invoke(IPC_CHANNELS.GST_EXPORT_GSTR3B, input),
+    exportNicEInvoice: (input) => ipcRenderer.invoke(IPC_CHANNELS.GST_EXPORT_NIC_EINVOICE, input),
+    attachManualIrn: (input) => ipcRenderer.invoke(IPC_CHANNELS.GST_ATTACH_MANUAL_IRN, input),
   },
 };
 
