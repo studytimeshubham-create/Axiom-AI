@@ -298,4 +298,37 @@ export const LOCAL_MIGRATIONS: SqlMigration[] = [
         ON document_lines(document_id);
     `,
   },
+  {
+    id: '0005_purchases_and_expenses',
+    sql: `
+      ALTER TABLE documents ADD COLUMN supplier_bill_no TEXT;
+      ALTER TABLE documents ADD COLUMN expected_delivery_date INTEGER;
+      ALTER TABLE document_lines ADD COLUMN received_qty_milli INTEGER NOT NULL DEFAULT 0;
+
+      CREATE TABLE IF NOT EXISTS expenses (
+        id TEXT PRIMARY KEY NOT NULL,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        category TEXT NOT NULL,
+        vendor_name TEXT NOT NULL DEFAULT '',
+        expense_date INTEGER NOT NULL,
+        amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+        gst_paise INTEGER NOT NULL DEFAULT 0 CHECK (gst_paise >= 0),
+        total_paise INTEGER NOT NULL CHECK (total_paise > 0),
+        itc_eligible INTEGER NOT NULL DEFAULT 0,
+        payment_mode TEXT NOT NULL DEFAULT 'CASH',
+        reference_no TEXT NOT NULL DEFAULT '',
+        receipt_blob_key TEXT,
+        notes TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'POSTED',
+        journal_entry_id TEXT NOT NULL,
+        reversal_entry_id TEXT,
+        hlc_ts TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_expenses_workspace_date
+        ON expenses(workspace_id, expense_date);
+    `,
+  },
 ];

@@ -55,7 +55,17 @@ describe('Sandboxed Electron Preload Bridge', () => {
 
     expect(res.hasRequire).toBe(false);
     expect(res.hasAxiom).toBe(true);
-    expect(res.namespaces).toEqual(['billing', 'inventory', 'khata', 'pdf', 'system', 'workspace']);
+    expect(res.namespaces).toEqual([
+      'billing',
+      'expenses',
+      'inventory',
+      'khata',
+      'pdf',
+      'purchases',
+      'reports',
+      'system',
+      'workspace',
+    ]);
     expect(res.hasWorkspaceSave).toBe(true);
     expect(res.hasSystemHealth).toBe(true);
     expect(res.hasPdfPreview).toBe(true);

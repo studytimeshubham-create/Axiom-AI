@@ -18,7 +18,8 @@ import type { DatabaseContext } from '../db/database';
 import type { BlobStorageAdapter } from '../storage/blobStore';
 import { getWorkspaceLogoDataUrl, requireActiveWorkspace } from '../domain/workspaceService';
 import { getSalesDocument } from '../domain/billingService';
-import { buildInvoiceHtml } from './invoiceTemplate';
+import { hydratePurchaseDocument } from '../domain/purchaseService';
+import { buildInvoiceHtml, type PrintableDocument } from './invoiceTemplate';
 
 /**
  * Renders self-contained invoice HTML into a real PDF Buffer using Electron's Chromium
@@ -64,6 +65,21 @@ export async function renderHtmlToPdfBuffer(
   }
 }
 
+function loadPrintableDocument(dbCtx: DatabaseContext, documentId: string): PrintableDocument {
+  const row = dbCtx.db
+    .select({ docType: schema.documents.docType })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, documentId))
+    .get();
+  if (!row) {
+    throw new Error(`Document not found: ${documentId}`);
+  }
+  if (row.docType === 'PURCHASE_ORDER' || row.docType === 'PURCHASE_BILL') {
+    return hydratePurchaseDocument(dbCtx, documentId);
+  }
+  return getSalesDocument(dbCtx, documentId);
+}
+
 export async function getInvoicePreview(
   dbCtx: DatabaseContext,
   blobStore: BlobStorageAdapter,
@@ -71,7 +87,7 @@ export async function getInvoicePreview(
 ): Promise<InvoicePreviewResponse> {
   const req = InvoicePdfRequestSchema.parse(rawReq);
   const workspace = requireActiveWorkspace(dbCtx);
-  const doc = getSalesDocument(dbCtx, req.documentId);
+  const doc = loadPrintableDocument(dbCtx, req.documentId);
   const logoDataUrl = await getWorkspaceLogoDataUrl(dbCtx, blobStore);
 
   const { html, upiUri } = await buildInvoiceHtml({

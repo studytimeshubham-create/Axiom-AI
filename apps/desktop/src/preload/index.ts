@@ -4,9 +4,15 @@ import type {
   AdjustStockInput,
   AllowedSettingKey,
   ConvertEstimateInput,
+  CreateExpenseInput,
   CreateItemInput,
   CreatePartyInput,
+  CreatePurchaseBillInput,
+  CreatePurchaseOrderInput,
   CreateSalesDocumentInput,
+  DateRangeInput,
+  DaybookReportDto,
+  ExpenseDto,
   InventorySummaryDto,
   InvoicePdfRequest,
   InvoicePreviewResponse,
@@ -14,9 +20,13 @@ import type {
   KhataSummaryDto,
   ListItemsInput,
   ListPartiesInput,
+  ListPurchaseDocumentsInput,
   ListSalesDocumentsInput,
   PartyStatementDto,
   PartyWithBalanceDto,
+  ProfitAndLossDto,
+  PurchaseDocumentDto,
+  PurchaseSummaryDto,
   RecordPaymentInput,
   SalesDocumentDto,
   SalesSummaryDto,
@@ -29,6 +39,7 @@ import type {
   ThemeMode,
   UpdateItemInput,
   UpdatePartyInput,
+  UpdatePoStatusInput,
   UploadLogoInput,
   VoidPaymentInput,
   VoidSalesDocumentInput,
@@ -91,6 +102,25 @@ export interface AxiomBridge {
     saveAs: (input: InvoicePdfRequest) => Promise<SavePdfResponse>;
     print: (input: InvoicePdfRequest) => Promise<{ printed: boolean }>;
   };
+  purchases: {
+    listDocuments: (input?: ListPurchaseDocumentsInput) => Promise<PurchaseDocumentDto[]>;
+    getDocument: (documentId: string) => Promise<PurchaseDocumentDto>;
+    createPo: (input: CreatePurchaseOrderInput) => Promise<PurchaseDocumentDto>;
+    updatePoStatus: (input: UpdatePoStatusInput) => Promise<PurchaseDocumentDto>;
+    createBill: (input: CreatePurchaseBillInput) => Promise<PurchaseDocumentDto>;
+    settlePayment: (input: SettleInvoicePaymentInput) => Promise<PurchaseDocumentDto>;
+    voidBill: (input: VoidSalesDocumentInput) => Promise<PurchaseDocumentDto>;
+    getSummary: () => Promise<PurchaseSummaryDto>;
+  };
+  expenses: {
+    list: () => Promise<ExpenseDto[]>;
+    create: (input: CreateExpenseInput) => Promise<ExpenseDto>;
+    void: (expenseId: string, reason?: string) => Promise<ExpenseDto>;
+  };
+  reports: {
+    getDaybook: (range?: DateRangeInput) => Promise<DaybookReportDto>;
+    getPnL: (range?: DateRangeInput) => Promise<ProfitAndLossDto>;
+  };
 }
 
 const axiomBridge: AxiomBridge = {
@@ -143,6 +173,28 @@ const axiomBridge: AxiomBridge = {
     generateAndCache: (input) => ipcRenderer.invoke(IPC_CHANNELS.PDF_GENERATE_BUFFER, input),
     saveAs: (input) => ipcRenderer.invoke(IPC_CHANNELS.PDF_SAVE_AS, input),
     print: (input) => ipcRenderer.invoke(IPC_CHANNELS.PDF_PRINT, input),
+  },
+  purchases: {
+    listDocuments: (input) =>
+      ipcRenderer.invoke(IPC_CHANNELS.PURCHASES_LIST_DOCUMENTS, input ?? {}),
+    getDocument: (documentId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.PURCHASES_GET_DOCUMENT, { documentId }),
+    createPo: (input) => ipcRenderer.invoke(IPC_CHANNELS.PURCHASES_CREATE_PO, input),
+    updatePoStatus: (input) => ipcRenderer.invoke(IPC_CHANNELS.PURCHASES_UPDATE_PO_STATUS, input),
+    createBill: (input) => ipcRenderer.invoke(IPC_CHANNELS.PURCHASES_CREATE_BILL, input),
+    settlePayment: (input) => ipcRenderer.invoke(IPC_CHANNELS.PURCHASES_SETTLE_PAYMENT, input),
+    voidBill: (input) => ipcRenderer.invoke(IPC_CHANNELS.PURCHASES_VOID_BILL, input),
+    getSummary: () => ipcRenderer.invoke(IPC_CHANNELS.PURCHASES_GET_SUMMARY),
+  },
+  expenses: {
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.EXPENSES_LIST),
+    create: (input) => ipcRenderer.invoke(IPC_CHANNELS.EXPENSES_CREATE, input),
+    void: (expenseId, reason) =>
+      ipcRenderer.invoke(IPC_CHANNELS.EXPENSES_VOID, { expenseId, reason }),
+  },
+  reports: {
+    getDaybook: (range) => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_GET_DAYBOOK, range ?? {}),
+    getPnL: (range) => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_GET_PNL, range ?? {}),
   },
 };
 

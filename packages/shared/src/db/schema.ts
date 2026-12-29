@@ -325,8 +325,10 @@ export const documents = sqliteTable(
     isInterstate: integer('is_interstate').notNull().default(0),
     isRcm: integer('is_rcm').notNull().default(0),
     taxpayerTypeSnapshot: text('taxpayer_type_snapshot').notNull(),
-    status: text('status').notNull().default('POSTED'), // DRAFT | POSTED | PARTIALLY_PAID | PAID | VOIDED | CONVERTED
+    status: text('status').notNull().default('POSTED'), // DRAFT | SENT | PARTIALLY_RECEIVED | COMPLETED | CANCELLED | POSTED | PARTIALLY_PAID | PAID | VOIDED | CONVERTED
     sourceDocId: text('source_doc_id'),
+    supplierBillNo: text('supplier_bill_no'),
+    expectedDeliveryDate: integer('expected_delivery_date'),
     subtotalPaise: integer('subtotal_paise').notNull().default(0),
     discountPaise: integer('discount_paise').notNull().default(0),
     taxableValuePaise: integer('taxable_value_paise').notNull().default(0),
@@ -369,6 +371,7 @@ export const documentLines = sqliteTable(
     description: text('description').notNull(),
     hsnSac: text('hsn_sac').notNull().default(''),
     qtyMilli: integer('qty_milli').notNull(),
+    receivedQtyMilli: integer('received_qty_milli').notNull().default(0),
     unit: text('unit').notNull().default('PCS'),
     unitPricePaise: integer('unit_price_paise').notNull(),
     discountType: text('discount_type').notNull().default('FLAT'), // FLAT | PERCENT
@@ -389,3 +392,35 @@ export const documentLines = sqliteTable(
 
 export type DocumentRow = typeof documents.$inferSelect;
 export type DocumentLineRow = typeof documentLines.$inferSelect;
+
+/* ─────────────────────────── Slice 6: Expenses ─────────────────────────── */
+
+export const expenses = sqliteTable(
+  'expenses',
+  {
+    id: text('id').primaryKey(), // UUIDv7
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    category: text('category').notNull(), // RENT | ELECTRICITY | SALARY | TRANSPORT | PACKAGING | MAINTENANCE | MISC
+    vendorName: text('vendor_name').notNull().default(''),
+    expenseDate: integer('expense_date').notNull(),
+    amountPaise: integer('amount_paise').notNull(), // Base taxable amount
+    gstPaise: integer('gst_paise').notNull().default(0),
+    totalPaise: integer('total_paise').notNull(), // amountPaise + gstPaise
+    itcEligible: integer('itc_eligible').notNull().default(0), // 0 | 1
+    paymentMode: text('payment_mode').notNull().default('CASH'), // CASH | UPI | BANK | CHEQUE
+    referenceNo: text('reference_no').notNull().default(''),
+    receiptBlobKey: text('receipt_blob_key'),
+    notes: text('notes').notNull().default(''),
+    status: text('status').notNull().default('POSTED'), // POSTED | VOIDED
+    journalEntryId: text('journal_entry_id').notNull(),
+    reversalEntryId: text('reversal_entry_id'),
+    hlcTs: text('hlc_ts').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [index('idx_expenses_workspace_date').on(table.workspaceId, table.expenseDate)],
+);
+
+export type ExpenseRow = typeof expenses.$inferSelect;

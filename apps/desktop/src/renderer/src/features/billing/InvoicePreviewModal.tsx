@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Download, Printer, QrCode, X } from 'lucide-react';
-import type { PdfPageSize, SalesDocumentDto } from '@axiom/shared';
+import type { PdfPageSize } from '@axiom/shared';
 
 interface InvoicePreviewModalProps {
-  doc: SalesDocumentDto;
+  doc: { id: string; docNumber: string; partyName: string };
   onClose: () => void;
 }
 

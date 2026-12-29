@@ -10,14 +10,24 @@ import {
   formatPaiseToInr,
   getStateNameByCode,
   type PdfPageSize,
-  type SalesDocType,
+  type PurchaseDocumentDto,
   type SalesDocumentDto,
   type WorkspaceDto,
 } from '@axiom/shared';
 
+export type PrintableDocument =
+  | SalesDocumentDto
+  | (PurchaseDocumentDto & {
+      isRcm?: boolean;
+      irn?: string | null;
+      irnAckNo?: string | null;
+      irnAckDate?: string | null;
+      irnQrString?: string | null;
+    });
+
 export interface InvoiceTemplateInput {
   workspace: WorkspaceDto;
-  doc: SalesDocumentDto;
+  doc: PrintableDocument;
   pageSize: PdfPageSize;
   logoDataUrl?: string | null;
   fontsDir?: string;
@@ -86,7 +96,7 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function docTitle(docType: SalesDocType): string {
+function docTitle(docType: PrintableDocument['docType']): string {
   switch (docType) {
     case 'TAX_INVOICE':
       return 'TAX INVOICE';
@@ -98,6 +108,10 @@ function docTitle(docType: SalesDocType): string {
       return 'CREDIT NOTE';
     case 'DEBIT_NOTE':
       return 'DEBIT NOTE';
+    case 'PURCHASE_ORDER':
+      return 'PURCHASE ORDER';
+    case 'PURCHASE_BILL':
+      return 'PURCHASE BILL';
   }
 }
 
@@ -112,7 +126,7 @@ interface HsnSummaryBucket {
   totalTaxPaise: number;
 }
 
-function buildHsnSummary(doc: SalesDocumentDto): HsnSummaryBucket[] {
+function buildHsnSummary(doc: PrintableDocument): HsnSummaryBucket[] {
   const map = new Map<string, HsnSummaryBucket>();
   for (const line of doc.lines) {
     const key = `${line.hsnSac || 'NA'}::${line.gstRateBps}`;
@@ -140,11 +154,18 @@ function buildHsnSummary(doc: SalesDocumentDto): HsnSummaryBucket[] {
 export async function buildInvoiceHtml(input: InvoiceTemplateInput): Promise<InvoiceHtmlResult> {
   const { workspace, doc, pageSize, logoDataUrl, fontsDir } = input;
   const isA5 = pageSize === 'A5';
-  const showGst = doc.taxpayerTypeSnapshot === 'REGULAR_GST' && doc.docType !== 'BILL_OF_SUPPLY';
-  const isComposition = doc.taxpayerTypeSnapshot === 'COMPOSITION';
+  const isPurchaseDoc = doc.docType === 'PURCHASE_ORDER' || doc.docType === 'PURCHASE_BILL';
+  const showGst =
+    isPurchaseDoc
+      ? doc.cgstPaise + doc.sgstPaise + doc.igstPaise + doc.cessPaise > 0
+      : doc.taxpayerTypeSnapshot === 'REGULAR_GST' && doc.docType !== 'BILL_OF_SUPPLY';
+  const isComposition = !isPurchaseDoc && doc.taxpayerTypeSnapshot === 'COMPOSITION';
 
   const upiUri =
-    doc.status !== 'VOIDED' && doc.docType !== 'ESTIMATE' && doc.docType !== 'CREDIT_NOTE'
+    !isPurchaseDoc &&
+    doc.status !== 'VOIDED' &&
+    doc.docType !== 'ESTIMATE' &&
+    doc.docType !== 'CREDIT_NOTE'
       ? buildUpiPaymentUri({
           upiVpa: workspace.upiVpa,
           payeeName: workspace.tradeName,
@@ -613,7 +634,7 @@ export async function buildInvoiceHtml(input: InvoiceTemplateInput): Promise<Inv
     <div class="body">
       <div class="meta-grid">
         <div class="meta-col">
-          <div class="meta-label">Billed To</div>
+          <div class="meta-label">${isPurchaseDoc ? 'Supplier / Vendor' : 'Billed To'}</div>
           <div class="buyer-name">${escapeHtml(doc.partyName)}</div>
           ${doc.partyGstin ? `<div class="mono">GSTIN: ${escapeHtml(doc.partyGstin)}</div>` : ''}
           <div>Place of Supply: ${escapeHtml(posStateName)} (${escapeHtml(doc.placeOfSupplyState)})</div>

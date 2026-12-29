@@ -6,6 +6,7 @@ import { SalesBillingView } from './features/billing/SalesBillingView';
 import { DashboardView } from './features/dashboard/DashboardView';
 import { InventoryView } from './features/inventory/InventoryView';
 import { PartiesKhataView } from './features/khata/PartiesKhataView';
+import { PurchasesHubView } from './features/purchases/PurchasesHubView';
 import { RoutePlaceholder } from './features/placeholders/RoutePlaceholder';
 import { SettingsView } from './features/settings/SettingsView';
 import { OnboardingView } from './features/workspace/OnboardingView';
@@ -76,6 +77,8 @@ function Shell() {
         return <InventoryView />;
       case 'parties':
         return <PartiesKhataView />;
+      case 'purchases':
+        return <PurchasesHubView />;
       case 'settings':
         return <SettingsView />;
       default:

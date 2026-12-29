@@ -443,6 +443,10 @@ export type SalesDocType = z.infer<typeof SalesDocTypeSchema>;
 
 export const DocumentStatusSchema = z.enum([
   'DRAFT',
+  'SENT',
+  'PARTIALLY_RECEIVED',
+  'COMPLETED',
+  'CANCELLED',
   'POSTED',
   'PARTIALLY_PAID',
   'PAID',
@@ -618,3 +622,201 @@ export const SavePdfResponseSchema = z.object({
   blobKey: z.string().nullable(),
 });
 export type SavePdfResponse = z.infer<typeof SavePdfResponseSchema>;
+
+/* ─────────────────────────── Slice 6: Purchases, Expenses, Daybook & P&L ─────────────────────────── */
+
+export const PurchaseDocTypeSchema = z.enum(['PURCHASE_ORDER', 'PURCHASE_BILL']);
+export type PurchaseDocType = z.infer<typeof PurchaseDocTypeSchema>;
+
+export const ItcEligibilitySchema = z.enum(['ELIGIBLE', 'INELIGIBLE', 'NA']);
+export type ItcEligibility = z.infer<typeof ItcEligibilitySchema>;
+
+export const CreatePurchaseOrderInputSchema = z.object({
+  docDate: z.number().int().optional(),
+  expectedDeliveryDate: z.number().int().nullable().optional(),
+  partyId: z.string().min(1, 'Select a Supplier party'),
+  placeOfSupplyState: z.string().regex(/^[0-9]{2}$/).optional(),
+  status: z.enum(['DRAFT', 'SENT']).default('SENT'),
+  notes: z.string().trim().max(400).default(''),
+  lines: z.array(CreateDocumentLineInputSchema).min(1, 'Add at least one line item'),
+});
+export type CreatePurchaseOrderInput = z.infer<typeof CreatePurchaseOrderInputSchema>;
+
+export const UpdatePoStatusInputSchema = z.object({
+  documentId: z.string().min(1),
+  status: z.enum(['DRAFT', 'SENT', 'CANCELLED']),
+});
+export type UpdatePoStatusInput = z.infer<typeof UpdatePoStatusInputSchema>;
+
+export const CreatePurchaseBillLineInputSchema = CreateDocumentLineInputSchema.extend({
+  sourcePoLineId: z.string().nullable().optional(),
+});
+export type CreatePurchaseBillLineInput = z.infer<typeof CreatePurchaseBillLineInputSchema>;
+
+export const CreatePurchaseBillInputSchema = z.object({
+  docDate: z.number().int().optional(),
+  partyId: z.string().nullable().optional(),
+  walkInSupplierName: z.string().trim().max(120).optional(),
+  supplierBillNo: z.string().trim().max(60).default(''),
+  placeOfSupplyState: z.string().regex(/^[0-9]{2}$/).optional(),
+  sourcePoId: z.string().nullable().optional(),
+  itcEligibility: ItcEligibilitySchema.default('ELIGIBLE'),
+  applyRoundOff: z.boolean().default(true),
+  amountPaidPaise: z.number().int().min(0).default(0),
+  paymentMode: PaymentModeSchema.default('BANK'),
+  paymentReferenceNo: z.string().trim().max(80).default(''),
+  notes: z.string().trim().max(400).default(''),
+  lines: z.array(CreatePurchaseBillLineInputSchema).min(1, 'Add at least one line item'),
+});
+export type CreatePurchaseBillInput = z.infer<typeof CreatePurchaseBillInputSchema>;
+
+export const ListPurchaseDocumentsInputSchema = z.object({
+  query: z.string().trim().max(120).optional(),
+  docType: z.enum(['ALL', 'PURCHASE_ORDER', 'PURCHASE_BILL']).optional(),
+  limit: z.number().int().min(1).max(300).optional(),
+});
+export type ListPurchaseDocumentsInput = z.infer<typeof ListPurchaseDocumentsInputSchema>;
+
+export const PurchaseLineDtoSchema = DocumentLineDtoSchema.extend({
+  receivedQtyMilli: z.number().int().default(0),
+});
+export type PurchaseLineDto = z.infer<typeof PurchaseLineDtoSchema>;
+
+export const PurchaseDocumentDtoSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  docType: PurchaseDocTypeSchema,
+  docNumber: z.string(),
+  supplierBillNo: z.string().nullable(),
+  expectedDeliveryDate: z.number().int().nullable(),
+  fyCode: z.string(),
+  docDate: z.number().int(),
+  partyId: z.string().nullable(),
+  partyName: z.string(),
+  partyGstin: z.string().nullable(),
+  placeOfSupplyState: z.string(),
+  isInterstate: z.boolean(),
+  taxpayerTypeSnapshot: TaxpayerTypeSchema,
+  status: DocumentStatusSchema,
+  sourceDocId: z.string().nullable(),
+  itcEligibility: ItcEligibilitySchema,
+  subtotalPaise: z.number().int(),
+  discountPaise: z.number().int(),
+  taxableValuePaise: z.number().int(),
+  cgstPaise: z.number().int(),
+  sgstPaise: z.number().int(),
+  igstPaise: z.number().int(),
+  cessPaise: z.number().int(),
+  roundOffPaise: z.number().int(),
+  grandTotalPaise: z.number().int(),
+  amountPaidPaise: z.number().int(),
+  balanceDuePaise: z.number().int(),
+  notes: z.string(),
+  lines: z.array(PurchaseLineDtoSchema),
+  createdAt: z.number().int(),
+});
+export type PurchaseDocumentDto = z.infer<typeof PurchaseDocumentDtoSchema>;
+
+export const PurchaseSummaryDtoSchema = z.object({
+  totalBillsCount: z.number().int(),
+  openPosCount: z.number().int(),
+  totalPurchasesPaise: z.number().int(),
+  totalEligibleItcPaise: z.number().int(),
+  totalUnpaidPayablesPaise: z.number().int(),
+});
+export type PurchaseSummaryDto = z.infer<typeof PurchaseSummaryDtoSchema>;
+
+export const ExpenseCategorySchema = z.enum([
+  'RENT',
+  'ELECTRICITY',
+  'SALARY',
+  'TRANSPORT',
+  'PACKAGING',
+  'MAINTENANCE',
+  'MISC',
+]);
+export type ExpenseCategory = z.infer<typeof ExpenseCategorySchema>;
+
+export const CreateExpenseInputSchema = z.object({
+  category: ExpenseCategorySchema,
+  vendorName: z.string().trim().max(120).default(''),
+  expenseDate: z.number().int().optional(),
+  amountPaise: z.number().int().positive('Expense amount must be greater than ₹0'),
+  gstPaise: z.number().int().min(0).default(0),
+  itcEligible: z.boolean().default(false),
+  paymentMode: PaymentModeSchema.default('CASH'),
+  referenceNo: z.string().trim().max(80).default(''),
+  receiptMimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']).optional(),
+  receiptBase64: z.string().max(4_000_000).optional(),
+  notes: z.string().trim().max(300).default(''),
+});
+export type CreateExpenseInput = z.infer<typeof CreateExpenseInputSchema>;
+
+export const ExpenseDtoSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  category: ExpenseCategorySchema,
+  vendorName: z.string(),
+  expenseDate: z.number().int(),
+  amountPaise: z.number().int(),
+  gstPaise: z.number().int(),
+  totalPaise: z.number().int(),
+  itcEligible: z.boolean(),
+  paymentMode: PaymentModeSchema,
+  referenceNo: z.string(),
+  receiptBlobKey: z.string().nullable(),
+  notes: z.string(),
+  status: z.enum(['POSTED', 'VOIDED']),
+  createdAt: z.number().int(),
+});
+export type ExpenseDto = z.infer<typeof ExpenseDtoSchema>;
+
+export const DateRangeInputSchema = z.object({
+  startDate: z.number().int().optional(),
+  endDate: z.number().int().optional(),
+});
+export type DateRangeInput = z.infer<typeof DateRangeInputSchema>;
+
+export const DaybookEntryDtoSchema = z.object({
+  journalEntryId: z.string(),
+  entryDate: z.number().int(),
+  refType: JournalRefTypeSchema,
+  refId: z.string().nullable(),
+  partyName: z.string().nullable(),
+  narration: z.string(),
+  amountPaise: z.number().int(),
+  cashDeltaPaise: z.number().int(),
+  bankUpiDeltaPaise: z.number().int(),
+});
+export type DaybookEntryDto = z.infer<typeof DaybookEntryDtoSchema>;
+
+export const DaybookReportDtoSchema = z.object({
+  startDate: z.number().int(),
+  endDate: z.number().int(),
+  totalCashInPaise: z.number().int(),
+  totalCashOutPaise: z.number().int(),
+  totalBankInPaise: z.number().int(),
+  totalBankOutPaise: z.number().int(),
+  entries: z.array(DaybookEntryDtoSchema),
+});
+export type DaybookReportDto = z.infer<typeof DaybookReportDtoSchema>;
+
+export const ProfitAndLossDtoSchema = z.object({
+  startDate: z.number().int(),
+  endDate: z.number().int(),
+  netSalesRevenuePaise: z.number().int(),
+  purchaseCogsPaise: z.number().int(),
+  grossProfitPaise: z.number().int(),
+  operatingExpensesPaise: z.number().int(),
+  expensesByCategory: z.array(
+    z.object({
+      category: ExpenseCategorySchema,
+      amountPaise: z.number().int(),
+    }),
+  ),
+  roundOffNetPaise: z.number().int(),
+  netProfitPaise: z.number().int(),
+  outputGstCollectedPaise: z.number().int(),
+  eligibleInputItcPaise: z.number().int(),
+});
+export type ProfitAndLossDto = z.infer<typeof ProfitAndLossDtoSchema>;

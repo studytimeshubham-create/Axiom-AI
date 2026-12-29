@@ -42,4 +42,20 @@ export const IPC_CHANNELS = {
   PDF_GENERATE_BUFFER: 'pdf:generateBuffer',
   PDF_SAVE_AS: 'pdf:saveAs',
   PDF_PRINT: 'pdf:print',
+
+  PURCHASES_LIST_DOCUMENTS: 'purchases:listDocuments',
+  PURCHASES_GET_DOCUMENT: 'purchases:getDocument',
+  PURCHASES_CREATE_PO: 'purchases:createPo',
+  PURCHASES_UPDATE_PO_STATUS: 'purchases:updatePoStatus',
+  PURCHASES_CREATE_BILL: 'purchases:createBill',
+  PURCHASES_SETTLE_PAYMENT: 'purchases:settlePayment',
+  PURCHASES_VOID_BILL: 'purchases:voidBill',
+  PURCHASES_GET_SUMMARY: 'purchases:getSummary',
+
+  EXPENSES_LIST: 'expenses:list',
+  EXPENSES_CREATE: 'expenses:create',
+  EXPENSES_VOID: 'expenses:void',
+
+  REPORTS_GET_DAYBOOK: 'reports:getDaybook',
+  REPORTS_GET_PNL: 'reports:getPnL',
 } as const;

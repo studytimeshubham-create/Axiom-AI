@@ -6,12 +6,17 @@ import {
   SystemHealthSchema,
   type AdjustStockInput,
   type ConvertEstimateInput,
+  type CreateExpenseInput,
   type CreateItemInput,
   type CreatePartyInput,
+  type CreatePurchaseBillInput,
+  type CreatePurchaseOrderInput,
   type CreateSalesDocumentInput,
+  type DateRangeInput,
   type InvoicePdfRequest,
   type ListItemsInput,
   type ListPartiesInput,
+  type ListPurchaseDocumentsInput,
   type ListSalesDocumentsInput,
   type RecordPaymentInput,
   type SaveWorkspaceInput,
@@ -19,6 +24,7 @@ import {
   type SettleInvoicePaymentInput,
   type UpdateItemInput,
   type UpdatePartyInput,
+  type UpdatePoStatusInput,
   type UploadLogoInput,
   type VoidPaymentInput,
   type VoidSalesDocumentInput,
@@ -66,6 +72,23 @@ import {
   printInvoiceNative,
   saveInvoicePdfWithDialog,
 } from '../pdf/invoicePdfService';
+import {
+  createPurchaseBill,
+  createPurchaseOrder,
+  getPurchaseSummary,
+  hydratePurchaseDocument,
+  listPurchaseDocuments,
+  settlePurchasePayment,
+  updatePurchaseOrderStatus,
+  voidPurchaseBill,
+} from '../domain/purchaseService';
+import {
+  createExpense,
+  getDaybook,
+  getProfitAndLoss,
+  listExpenses,
+  voidExpense,
+} from '../domain/reportsService';
 
 export interface HandlerDeps {
   dbCtx: DatabaseContext;
@@ -232,5 +255,58 @@ export function registerIpcHandlers({
 
   ipcMain.handle(IPC_CHANNELS.PDF_PRINT, (_event, rawInput: unknown) =>
     printInvoiceNative(dbCtx, blobStore, rawInput as InvoicePdfRequest),
+  );
+
+  /* ── Purchases & Purchase Orders ── */
+  ipcMain.handle(IPC_CHANNELS.PURCHASES_LIST_DOCUMENTS, (_event, rawInput: unknown) =>
+    listPurchaseDocuments(dbCtx, (rawInput ?? {}) as ListPurchaseDocumentsInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PURCHASES_GET_DOCUMENT, (_event, rawInput: unknown) => {
+    const { documentId } = rawInput as { documentId: string };
+    return hydratePurchaseDocument(dbCtx, documentId);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PURCHASES_CREATE_PO, (_event, rawInput: unknown) =>
+    createPurchaseOrder(dbCtx, rawInput as CreatePurchaseOrderInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PURCHASES_UPDATE_PO_STATUS, (_event, rawInput: unknown) =>
+    updatePurchaseOrderStatus(dbCtx, rawInput as UpdatePoStatusInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PURCHASES_CREATE_BILL, (_event, rawInput: unknown) =>
+    createPurchaseBill(dbCtx, rawInput as CreatePurchaseBillInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PURCHASES_SETTLE_PAYMENT, (_event, rawInput: unknown) =>
+    settlePurchasePayment(dbCtx, rawInput as SettleInvoicePaymentInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PURCHASES_VOID_BILL, (_event, rawInput: unknown) =>
+    voidPurchaseBill(dbCtx, rawInput as VoidSalesDocumentInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PURCHASES_GET_SUMMARY, () => getPurchaseSummary(dbCtx));
+
+  /* ── Expenses ── */
+  ipcMain.handle(IPC_CHANNELS.EXPENSES_LIST, () => listExpenses(dbCtx));
+
+  ipcMain.handle(IPC_CHANNELS.EXPENSES_CREATE, (_event, rawInput: unknown) =>
+    createExpense(dbCtx, blobStore, rawInput as CreateExpenseInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.EXPENSES_VOID, (_event, rawInput: unknown) => {
+    const { expenseId, reason } = rawInput as { expenseId: string; reason?: string };
+    return voidExpense(dbCtx, expenseId, reason);
+  });
+
+  /* ── Daybook & Profit & Loss ── */
+  ipcMain.handle(IPC_CHANNELS.REPORTS_GET_DAYBOOK, (_event, rawInput: unknown) =>
+    getDaybook(dbCtx, (rawInput ?? {}) as DateRangeInput),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.REPORTS_GET_PNL, (_event, rawInput: unknown) =>
+    getProfitAndLoss(dbCtx, (rawInput ?? {}) as DateRangeInput),
   );
 }
