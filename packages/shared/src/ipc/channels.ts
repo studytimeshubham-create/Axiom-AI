@@ -1,0 +1,45 @@
+/**
+ * Pure zero-dependency IPC channel registry.
+ * Safe to import in sandboxed Electron preload scripts where only `require('electron')` is permitted.
+ */
+export const IPC_CHANNELS = {
+  SYSTEM_GET_HEALTH: 'system:getHealth',
+  SYSTEM_GET_SETTING: 'system:getSetting',
+  SYSTEM_SET_SETTING: 'system:setSetting',
+
+  WORKSPACE_GET: 'workspace:get',
+  WORKSPACE_SAVE: 'workspace:save',
+  WORKSPACE_UPLOAD_LOGO: 'workspace:uploadLogo',
+  WORKSPACE_GET_LOGO_DATA_URL: 'workspace:getLogoDataUrl',
+
+  INVENTORY_LIST: 'inventory:list',
+  INVENTORY_SEARCH_AUTOCOMPLETE: 'inventory:searchAutocomplete',
+  INVENTORY_CREATE_ITEM: 'inventory:createItem',
+  INVENTORY_UPDATE_ITEM: 'inventory:updateItem',
+  INVENTORY_DELETE_ITEM: 'inventory:deleteItem',
+  INVENTORY_ADJUST_STOCK: 'inventory:adjustStock',
+  INVENTORY_GET_MOVEMENTS: 'inventory:getMovements',
+  INVENTORY_GET_SUMMARY: 'inventory:getSummary',
+
+  KHATA_LIST_PARTIES: 'khata:listParties',
+  KHATA_CREATE_PARTY: 'khata:createParty',
+  KHATA_UPDATE_PARTY: 'khata:updateParty',
+  KHATA_DELETE_PARTY: 'khata:deleteParty',
+  KHATA_GET_STATEMENT: 'khata:getStatement',
+  KHATA_RECORD_PAYMENT: 'khata:recordPayment',
+  KHATA_VOID_PAYMENT: 'khata:voidPayment',
+  KHATA_GET_SUMMARY: 'khata:getSummary',
+
+  BILLING_LIST_DOCUMENTS: 'billing:listDocuments',
+  BILLING_GET_DOCUMENT: 'billing:getDocument',
+  BILLING_CREATE_DOCUMENT: 'billing:createDocument',
+  BILLING_CONVERT_ESTIMATE: 'billing:convertEstimate',
+  BILLING_SETTLE_PAYMENT: 'billing:settlePayment',
+  BILLING_VOID_DOCUMENT: 'billing:voidDocument',
+  BILLING_GET_SUMMARY: 'billing:getSummary',
+
+  PDF_GET_PREVIEW_HTML: 'pdf:getPreviewHtml',
+  PDF_GENERATE_BUFFER: 'pdf:generateBuffer',
+  PDF_SAVE_AS: 'pdf:saveAs',
+  PDF_PRINT: 'pdf:print',
+} as const;

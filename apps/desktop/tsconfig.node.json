@@ -12,6 +12,7 @@
     "tests/inventory.test.ts",
     "tests/ledgerKhata.test.ts",
     "tests/billing.test.ts",
-    "tests/invoicePdf.test.ts"
+    "tests/invoicePdf.test.ts",
+    "tests/preloadSandbox.test.ts"
   ]
 }
