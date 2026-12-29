@@ -120,6 +120,10 @@ function hydrateSalesDocument(dbCtx: DatabaseContext, docId: string): SalesDocum
     grandTotalPaise: doc.grandTotalPaise,
     amountPaidPaise: doc.amountPaidPaise,
     balanceDuePaise,
+    irn: doc.irn,
+    irnAckNo: doc.irnAckNo,
+    irnAckDate: doc.irnAckDate,
+    irnQrString: doc.irnQrString,
     notes: doc.notes,
     lines: lineRows.map((l) =>
       DocumentLineDtoSchema.parse({

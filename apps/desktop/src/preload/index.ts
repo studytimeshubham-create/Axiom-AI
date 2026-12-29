@@ -8,6 +8,8 @@ import {
   type CreatePartyInput,
   type CreateSalesDocumentInput,
   type InventorySummaryDto,
+  type InvoicePdfRequest,
+  type InvoicePreviewResponse,
   type ItemWithStockDto,
   type KhataSummaryDto,
   type ListItemsInput,
@@ -18,6 +20,7 @@ import {
   type RecordPaymentInput,
   type SalesDocumentDto,
   type SalesSummaryDto,
+  type SavePdfResponse,
   type SaveWorkspaceInput,
   type SearchAutocompleteInput,
   type SettleInvoicePaymentInput,
@@ -80,6 +83,14 @@ export interface AxiomBridge {
     voidDocument: (input: VoidSalesDocumentInput) => Promise<SalesDocumentDto>;
     getSummary: () => Promise<SalesSummaryDto>;
   };
+  pdf: {
+    getPreviewHtml: (input: InvoicePdfRequest) => Promise<InvoicePreviewResponse>;
+    generateAndCache: (
+      input: InvoicePdfRequest,
+    ) => Promise<{ blobKey: string; docNumber: string; byteLength: number }>;
+    saveAs: (input: InvoicePdfRequest) => Promise<SavePdfResponse>;
+    print: (input: InvoicePdfRequest) => Promise<{ printed: boolean }>;
+  };
 }
 
 const axiomBridge: AxiomBridge = {
@@ -126,6 +137,12 @@ const axiomBridge: AxiomBridge = {
     settlePayment: (input) => ipcRenderer.invoke(IPC_CHANNELS.BILLING_SETTLE_PAYMENT, input),
     voidDocument: (input) => ipcRenderer.invoke(IPC_CHANNELS.BILLING_VOID_DOCUMENT, input),
     getSummary: () => ipcRenderer.invoke(IPC_CHANNELS.BILLING_GET_SUMMARY),
+  },
+  pdf: {
+    getPreviewHtml: (input) => ipcRenderer.invoke(IPC_CHANNELS.PDF_GET_PREVIEW_HTML, input),
+    generateAndCache: (input) => ipcRenderer.invoke(IPC_CHANNELS.PDF_GENERATE_BUFFER, input),
+    saveAs: (input) => ipcRenderer.invoke(IPC_CHANNELS.PDF_SAVE_AS, input),
+    print: (input) => ipcRenderer.invoke(IPC_CHANNELS.PDF_PRINT, input),
   },
 };
 

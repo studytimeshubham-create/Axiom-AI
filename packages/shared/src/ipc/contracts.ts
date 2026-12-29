@@ -37,6 +37,11 @@ export const IPC_CHANNELS = {
   BILLING_SETTLE_PAYMENT: 'billing:settlePayment',
   BILLING_VOID_DOCUMENT: 'billing:voidDocument',
   BILLING_GET_SUMMARY: 'billing:getSummary',
+
+  PDF_GET_PREVIEW_HTML: 'pdf:getPreviewHtml',
+  PDF_GENERATE_BUFFER: 'pdf:generateBuffer',
+  PDF_SAVE_AS: 'pdf:saveAs',
+  PDF_PRINT: 'pdf:print',
 } as const;
 
 export const ThemeModeSchema = z.enum(['light', 'dark']);
@@ -608,6 +613,10 @@ export const SalesDocumentDtoSchema = z.object({
   grandTotalPaise: z.number().int(),
   amountPaidPaise: z.number().int(),
   balanceDuePaise: z.number().int(),
+  irn: z.string().nullable().default(null),
+  irnAckNo: z.string().nullable().default(null),
+  irnAckDate: z.string().nullable().default(null),
+  irnQrString: z.string().nullable().default(null),
   notes: z.string(),
   lines: z.array(DocumentLineDtoSchema),
   createdAt: z.number().int(),
@@ -624,3 +633,29 @@ export const SalesSummaryDtoSchema = z.object({
   openEstimatesCount: z.number().int(),
 });
 export type SalesSummaryDto = z.infer<typeof SalesSummaryDtoSchema>;
+
+/* ─────────────────────────── Slice 5: Offline A4/A5 PDF & UPI QR ─────────────────────────── */
+
+export const PdfPageSizeSchema = z.enum(['A4', 'A5']);
+export type PdfPageSize = z.infer<typeof PdfPageSizeSchema>;
+
+export const InvoicePdfRequestSchema = z.object({
+  documentId: z.string().min(1),
+  pageSize: PdfPageSizeSchema.default('A4'),
+});
+export type InvoicePdfRequest = z.infer<typeof InvoicePdfRequestSchema>;
+
+export const InvoicePreviewResponseSchema = z.object({
+  html: z.string(),
+  docNumber: z.string(),
+  pageSize: PdfPageSizeSchema,
+  upiUri: z.string().nullable(),
+});
+export type InvoicePreviewResponse = z.infer<typeof InvoicePreviewResponseSchema>;
+
+export const SavePdfResponseSchema = z.object({
+  canceled: z.boolean(),
+  savedPath: z.string().nullable(),
+  blobKey: z.string().nullable(),
+});
+export type SavePdfResponse = z.infer<typeof SavePdfResponseSchema>;

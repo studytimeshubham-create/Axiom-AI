@@ -9,6 +9,7 @@ import {
   type CreateItemInput,
   type CreatePartyInput,
   type CreateSalesDocumentInput,
+  type InvoicePdfRequest,
   type ListItemsInput,
   type ListPartiesInput,
   type ListSalesDocumentsInput,
@@ -59,6 +60,12 @@ import {
   settleInvoicePayment,
   voidSalesDocument,
 } from '../domain/billingService';
+import {
+  generateAndCacheInvoicePdf,
+  getInvoicePreview,
+  printInvoiceNative,
+  saveInvoicePdfWithDialog,
+} from '../pdf/invoicePdfService';
 
 export interface HandlerDeps {
   dbCtx: DatabaseContext;
@@ -208,4 +215,22 @@ export function registerIpcHandlers({
   );
 
   ipcMain.handle(IPC_CHANNELS.BILLING_GET_SUMMARY, () => getSalesSummary(dbCtx));
+
+  /* ── Offline A4/A5 Invoice PDF & Native Print ── */
+  ipcMain.handle(IPC_CHANNELS.PDF_GET_PREVIEW_HTML, (_event, rawInput: unknown) =>
+    getInvoicePreview(dbCtx, blobStore, rawInput as InvoicePdfRequest),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PDF_GENERATE_BUFFER, async (_event, rawInput: unknown) => {
+    const res = await generateAndCacheInvoicePdf(dbCtx, blobStore, rawInput as InvoicePdfRequest);
+    return { blobKey: res.blobKey, docNumber: res.docNumber, byteLength: res.buffer.byteLength };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PDF_SAVE_AS, (_event, rawInput: unknown) =>
+    saveInvoicePdfWithDialog(dbCtx, blobStore, rawInput as InvoicePdfRequest),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PDF_PRINT, (_event, rawInput: unknown) =>
+    printInvoiceNative(dbCtx, blobStore, rawInput as InvoicePdfRequest),
+  );
 }

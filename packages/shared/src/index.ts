@@ -4,4 +4,6 @@ export * from './india/uuidv7';
 export * from './india/gstin';
 export * from './india/format';
 export * from './india/hsnCatalog';
+export * from './india/amountInWords';
+export * from './india/upi';
 export * from './gst/taxEngine';

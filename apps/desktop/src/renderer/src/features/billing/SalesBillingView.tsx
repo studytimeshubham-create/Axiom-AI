@@ -5,6 +5,7 @@ import {
   Banknote,
   FileMinus2,
   Plus,
+  Printer,
   ReceiptIndianRupee,
   RotateCcw,
   Search,
@@ -16,6 +17,7 @@ import {
   type SalesDocumentDto,
 } from '@axiom/shared';
 import { InvoiceBuilderView } from './InvoiceBuilderView';
+import { InvoicePreviewModal } from './InvoicePreviewModal';
 import { SettleInvoiceModal } from './SettleInvoiceModal';
 
 type DocFilter = 'ALL' | SalesDocType;
@@ -37,6 +39,7 @@ export function SalesBillingView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [docFilter, setDocFilter] = useState<DocFilter>('ALL');
   const [settleDoc, setSettleDoc] = useState<SalesDocumentDto | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<SalesDocumentDto | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const { data: summary } = useQuery({
@@ -109,7 +112,10 @@ export function SalesBillingView() {
         initialDocType={mode.docType}
         prefillFromCreditNoteSource={mode.creditNoteSource ?? null}
         onCancel={() => setMode({ view: 'LIST' })}
-        onSaved={() => setMode({ view: 'LIST' })}
+        onSaved={(savedDoc) => {
+          setMode({ view: 'LIST' });
+          setPreviewDoc(savedDoc);
+        }}
       />
     );
   }
@@ -302,6 +308,15 @@ export function SalesBillingView() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDoc(doc)}
+                            title="Preview / Print / Save A4 or A5 PDF"
+                            className="inline-flex items-center gap-1 rounded-full border border-outline-variant bg-surface-container-lowest px-2.5 py-1 text-[11px] font-semibold text-on-surface hover:bg-surface-container-high"
+                          >
+                            <Printer className="h-3 w-3" />
+                            PDF
+                          </button>
                           {canSettle && (
                             <button
                               type="button"
@@ -366,6 +381,7 @@ export function SalesBillingView() {
       </div>
 
       {settleDoc && <SettleInvoiceModal doc={settleDoc} onClose={() => setSettleDoc(null)} />}
+      {previewDoc && <InvoicePreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />}
     </div>
   );
 }
