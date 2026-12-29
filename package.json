@@ -12,7 +12,8 @@
     "dev": "npm --workspace=@axiom/desktop run dev",
     "build": "npm --workspace=@axiom/desktop run build",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm run test --workspaces"
+    "test": "npm run test --workspaces",
+    "seed:demo": "node scripts/seed-demo.mjs"
   },
   "devDependencies": {
     "typescript": "^5.8.2",
