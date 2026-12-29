@@ -6,7 +6,11 @@ export { IPC_CHANNELS } from './channels';
 export const ThemeModeSchema = z.enum(['light', 'dark']);
 export type ThemeMode = z.infer<typeof ThemeModeSchema>;
 
-export const AllowedSettingKeySchema = z.enum(['theme_mode', 'nav_expanded']);
+export const AllowedSettingKeySchema = z.enum([
+  'theme_mode',
+  'nav_expanded',
+  'idle_lock_minutes',
+]);
 export type AllowedSettingKey = z.infer<typeof AllowedSettingKeySchema>;
 
 export const GetSettingInputSchema = z.object({
@@ -16,7 +20,7 @@ export type GetSettingInput = z.infer<typeof GetSettingInputSchema>;
 
 export const SetSettingInputSchema = z.object({
   key: AllowedSettingKeySchema,
-  value: z.union([ThemeModeSchema, z.boolean()]),
+  value: z.union([ThemeModeSchema, z.boolean(), z.number().int().min(0).max(240)]),
 });
 export type SetSettingInput = z.infer<typeof SetSettingInputSchema>;
 
@@ -862,3 +866,57 @@ export const ExportFileResultSchema = z.object({
   savedPath: z.string().nullable(),
 });
 export type ExportFileResult = z.infer<typeof ExportFileResultSchema>;
+
+/* ─────────────────────────── Slice 8: Local Role PINs & Session Guard ─────────────────────────── */
+
+export const LocalRoleSchema = z.enum(['OWNER', 'STAFF']);
+export type LocalRole = z.infer<typeof LocalRoleSchema>;
+
+export const PinStringSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9]{4,6}$/, 'PIN must be 4 to 6 digits');
+
+export const ConfigurePinsInputSchema = z.object({
+  ownerName: z.string().trim().min(1, 'Owner name is required').max(60).default('Owner'),
+  ownerPin: PinStringSchema,
+  enableStaff: z.boolean().default(false),
+  staffName: z.string().trim().max(60).default('Counter Staff'),
+  staffPin: z.string().trim().optional(),
+}).superRefine((data, ctx) => {
+  if (data.enableStaff) {
+    if (!data.staffPin || !/^[0-9]{4,6}$/.test(data.staffPin)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['staffPin'],
+        message: 'Staff PIN must be 4 to 6 digits when Staff mode is enabled',
+      });
+    } else if (data.staffPin === data.ownerPin) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['staffPin'],
+        message: 'Staff PIN must be different from Owner PIN',
+      });
+    }
+  }
+});
+export type ConfigurePinsInput = z.infer<typeof ConfigurePinsInputSchema>;
+
+export const UnlockWithPinInputSchema = z.object({
+  pin: PinStringSchema,
+  targetRole: LocalRoleSchema.optional(),
+});
+export type UnlockWithPinInput = z.infer<typeof UnlockWithPinInputSchema>;
+
+export const RoleSessionDtoSchema = z.object({
+  pinsEnabled: z.boolean(),
+  staffEnabled: z.boolean(),
+  isLocked: z.boolean(),
+  activeRole: LocalRoleSchema,
+  activeDisplayName: z.string(),
+  ownerDisplayName: z.string(),
+  staffDisplayName: z.string().nullable(),
+  idleAutoLockMinutes: z.number().int().min(0).max(240),
+  lockoutRemainingMs: z.number().int().min(0),
+});
+export type RoleSessionDto = z.infer<typeof RoleSessionDtoSchema>;

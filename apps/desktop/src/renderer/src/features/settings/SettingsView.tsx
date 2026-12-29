@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Cloud, KeyRound, Moon, Shield, Sun } from 'lucide-react';
+import { Cloud, KeyRound, Moon, Sun } from 'lucide-react';
 import { useUiStore } from '../../store/uiStore';
 import { BusinessProfileForm } from '../workspace/BusinessProfileForm';
+import { RolePinSettingsCard } from './RolePinSettingsCard';
 
 export function SettingsView() {
   const { themeMode, setThemeMode } = useUiStore();
@@ -58,12 +59,9 @@ export function SettingsView() {
         </div>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
-          <Shield className="h-5 w-5 text-primary" />
-          <div className="mt-2 text-sm font-semibold text-on-surface">Owner &amp; Staff PINs</div>
-          <p className="mt-1 text-xs text-on-surface-variant">Coming in Slice 8</p>
-        </div>
+      <RolePinSettingsCard />
+
+      <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
           <Cloud className="h-5 w-5 text-primary" />
           <div className="mt-2 text-sm font-semibold text-on-surface">Cloudflare D1 Sync</div>

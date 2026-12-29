@@ -16,6 +16,7 @@ import {
   type PurchaseDocType,
   type PurchaseDocumentDto,
 } from '@axiom/shared';
+import { OwnerRequiredCard } from '../auth/OwnerRequiredCard';
 import { InvoicePreviewModal } from '../billing/InvoicePreviewModal';
 import { DaybookTabView, ProfitAndLossTabView } from './DaybookAndPnLView';
 import { ExpensesTabView } from './ExpensesTabView';
@@ -23,7 +24,15 @@ import { PurchaseBuilderView } from './PurchaseBuilderView';
 
 type HubTab = 'PURCHASES' | 'EXPENSES' | 'DAYBOOK' | 'PNL';
 
-export function PurchasesHubView() {
+interface PurchasesHubViewProps {
+  isStaffMode?: boolean;
+  onRequestOwnerUnlock?: () => void;
+}
+
+export function PurchasesHubView({
+  isStaffMode = false,
+  onRequestOwnerUnlock,
+}: PurchasesHubViewProps) {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<HubTab>('PURCHASES');
   const [builder, setBuilder] = useState<
@@ -113,7 +122,7 @@ export function PurchasesHubView() {
           ))}
         </div>
 
-        {activeTab === 'PURCHASES' && (
+        {activeTab === 'PURCHASES' && !isStaffMode && (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -135,9 +144,25 @@ export function PurchasesHubView() {
         )}
       </div>
 
-      {activeTab === 'EXPENSES' && <ExpensesTabView />}
+      {activeTab === 'EXPENSES' &&
+        (isStaffMode ? (
+          <OwnerRequiredCard
+            title="Shop Expenses (Owner Only)"
+            onRequestOwnerUnlock={onRequestOwnerUnlock ?? (() => {})}
+          />
+        ) : (
+          <ExpensesTabView />
+        ))}
       {activeTab === 'DAYBOOK' && <DaybookTabView />}
-      {activeTab === 'PNL' && <ProfitAndLossTabView />}
+      {activeTab === 'PNL' &&
+        (isStaffMode ? (
+          <OwnerRequiredCard
+            title="Profit & Loss Statement (Owner Only)"
+            onRequestOwnerUnlock={onRequestOwnerUnlock ?? (() => {})}
+          />
+        ) : (
+          <ProfitAndLossTabView />
+        ))}
 
       {activeTab === 'PURCHASES' && (
         <>
@@ -214,13 +239,18 @@ export function PurchasesHubView() {
                   {docs.map((doc) => {
                     const isPo = doc.docType === 'PURCHASE_ORDER';
                     const canConvertPo =
+                      !isStaffMode &&
                       isPo &&
                       (doc.status === 'DRAFT' ||
                         doc.status === 'SENT' ||
                         doc.status === 'PARTIALLY_RECEIVED');
                     const canPayBill =
-                      !isPo && doc.status !== 'VOIDED' && doc.balanceDuePaise > 0 && Boolean(doc.partyId);
-                    const canVoidBill = !isPo && doc.status !== 'VOIDED';
+                      !isStaffMode &&
+                      !isPo &&
+                      doc.status !== 'VOIDED' &&
+                      doc.balanceDuePaise > 0 &&
+                      Boolean(doc.partyId);
+                    const canVoidBill = !isStaffMode && !isPo && doc.status !== 'VOIDED';
 
                     return (
                       <tr key={doc.id} className={doc.status === 'VOIDED' ? 'opacity-55' : ''}>

@@ -1,7 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import type { LocalRole } from '@axiom/shared';
 import { NavigationRail } from './components/m3/NavigationRail';
 import { TopAppBar } from './components/m3/TopAppBar';
+import { OwnerRequiredCard } from './features/auth/OwnerRequiredCard';
+import { RoleLockOverlay } from './features/auth/RoleLockOverlay';
 import { SalesBillingView } from './features/billing/SalesBillingView';
 import { DashboardView } from './features/dashboard/DashboardView';
 import { GstComplianceView } from './features/gst/GstComplianceView';
@@ -25,6 +28,9 @@ const queryClient = new QueryClient({
 
 function Shell() {
   const { activeRoute, setActiveRoute, setThemeMode, setNavExpanded } = useUiStore();
+  const [roleModal, setRoleModal] = useState<{ open: boolean; preferredRole?: LocalRole }>({
+    open: false,
+  });
 
   useEffect(() => {
     applyM3Theme('light');
@@ -49,6 +55,47 @@ function Shell() {
     queryFn: () => window.axiom.workspace.get(),
   });
 
+  const { data: roleSession } = useQuery({
+    queryKey: ['auth', 'session'],
+    queryFn: () => window.axiom.auth.getSession(),
+    enabled: Boolean(workspace),
+  });
+
+  // Global Ctrl+L hotkey for quick lock / role switch
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l' && roleSession?.pinsEnabled) {
+        e.preventDefault();
+        setRoleModal({ open: true });
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [roleSession?.pinsEnabled]);
+
+  // Idle auto-lock timer
+  useEffect(() => {
+    const mins = roleSession?.idleAutoLockMinutes ?? 0;
+    if (!roleSession?.pinsEnabled || mins <= 0 || roleSession.isLocked) return;
+
+    let timer: ReturnType<typeof setTimeout>;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void window.axiom.auth.lock().then(() => {
+          void queryClient.invalidateQueries({ queryKey: ['auth'] });
+        });
+      }, mins * 60_000);
+    };
+    reset();
+    const events = ['mousemove', 'keydown', 'mousedown'] as const;
+    for (const ev of events) window.addEventListener(ev, reset);
+    return () => {
+      clearTimeout(timer);
+      for (const ev of events) window.removeEventListener(ev, reset);
+    };
+  }, [roleSession?.pinsEnabled, roleSession?.idleAutoLockMinutes, roleSession?.isLocked]);
+
   // If user switches to UNREGISTERED while viewing gst-reports, redirect cleanly
   useEffect(() => {
     if (workspace?.taxpayerType === 'UNREGISTERED' && activeRoute === 'gst-reports') {
@@ -68,6 +115,8 @@ function Shell() {
     return <OnboardingView />;
   }
 
+  const isStaffMode = Boolean(roleSession?.pinsEnabled && roleSession.activeRole === 'STAFF');
+
   function renderMainContent() {
     switch (activeRoute) {
       case 'dashboard':
@@ -79,11 +128,30 @@ function Shell() {
       case 'parties':
         return <PartiesKhataView />;
       case 'purchases':
-        return <PurchasesHubView />;
+        return (
+          <PurchasesHubView
+            isStaffMode={isStaffMode}
+            onRequestOwnerUnlock={() => setRoleModal({ open: true, preferredRole: 'OWNER' })}
+          />
+        );
       case 'gst-reports':
-        return <GstComplianceView />;
+        return isStaffMode ? (
+          <OwnerRequiredCard
+            title="GST Compliance & Exports (Owner Only)"
+            onRequestOwnerUnlock={() => setRoleModal({ open: true, preferredRole: 'OWNER' })}
+          />
+        ) : (
+          <GstComplianceView />
+        );
       case 'settings':
-        return <SettingsView />;
+        return isStaffMode ? (
+          <OwnerRequiredCard
+            title="Settings & Business Configuration (Owner Only)"
+            onRequestOwnerUnlock={() => setRoleModal({ open: true, preferredRole: 'OWNER' })}
+          />
+        ) : (
+          <SettingsView />
+        );
       default:
         return <RoutePlaceholder route={activeRoute} />;
     }
@@ -93,9 +161,17 @@ function Shell() {
     <div className="flex h-full w-full overflow-hidden bg-surface text-on-surface">
       <NavigationRail />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopAppBar />
+        <TopAppBar onRequestSwitchRole={() => setRoleModal({ open: true })} />
         <main className="flex-1 overflow-y-auto bg-surface">{renderMainContent()}</main>
       </div>
+      {roleSession?.pinsEnabled && (roleSession.isLocked || roleModal.open) && (
+        <RoleLockOverlay
+          session={roleSession}
+          canDismiss={!roleSession.isLocked}
+          preferredRole={roleModal.preferredRole}
+          onClose={() => setRoleModal({ open: false })}
+        />
+      )}
     </div>
   );
 }

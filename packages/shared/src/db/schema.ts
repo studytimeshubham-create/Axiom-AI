@@ -424,3 +424,24 @@ export const expenses = sqliteTable(
 );
 
 export type ExpenseRow = typeof expenses.$inferSelect;
+
+/* ─────────────────────────── Slice 8: Local Owner / Staff Role PINs ─────────────────────────── */
+
+export const localPinProfiles = sqliteTable(
+  'local_pin_profiles',
+  {
+    id: text('id').primaryKey(), // UUIDv7
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(), // OWNER | STAFF
+    displayName: text('display_name').notNull(),
+    pinHash: text('pin_hash').notNull(), // scrypt:<saltHex>:<keyHex>
+    enabled: integer('enabled').notNull().default(1), // 0 | 1
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [index('idx_pin_profiles_workspace_role').on(table.workspaceId, table.role)],
+);
+
+export type LocalPinProfileRow = typeof localPinProfiles.$inferSelect;

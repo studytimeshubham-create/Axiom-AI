@@ -6,6 +6,7 @@ import {
   SystemHealthSchema,
   type AdjustStockInput,
   type AttachManualIrnInput,
+  type ConfigurePinsInput,
   type ConvertEstimateInput,
   type CreateExpenseInput,
   type CreateItemInput,
@@ -27,6 +28,7 @@ import {
   type SaveWorkspaceInput,
   type SearchAutocompleteInput,
   type SettleInvoicePaymentInput,
+  type UnlockWithPinInput,
   type UpdateItemInput,
   type UpdatePartyInput,
   type UpdatePoStatusInput,
@@ -36,6 +38,7 @@ import {
 } from '@axiom/shared/ipc';
 import { getLocalSetting, setLocalSetting, type DatabaseContext } from '../db/database';
 import type { BlobStorageAdapter } from '../storage/blobStore';
+import { RoleSessionManager } from '../security/roleGuard';
 import {
   getActiveWorkspace,
   getWorkspaceLogoDataUrl,
@@ -105,241 +108,372 @@ import {
 export interface HandlerDeps {
   dbCtx: DatabaseContext;
   blobStore: BlobStorageAdapter;
+  roleSession: RoleSessionManager;
   appVersion: string;
   startedAtMs: number;
 }
 
-export function registerIpcHandlers({
+export type IpcHandlerMap = Record<string, (rawInput?: unknown) => unknown>;
+
+/**
+ * Pure map of every IPC channel to its handler with Main-process Role PIN guards enforced.
+ * Exported so automated security tests can invoke privileged channels directly under STAFF role.
+ */
+export function createIpcHandlerMap({
   dbCtx,
   blobStore,
+  roleSession,
   appVersion,
   startedAtMs,
-}: HandlerDeps): void {
-  /* ── System ── */
-  ipcMain.handle(IPC_CHANNELS.SYSTEM_GET_HEALTH, () => {
-    return SystemHealthSchema.parse({
-      appVersion,
-      electronVersion: process.versions.electron ?? 'unknown',
-      nodeVersion: process.versions.node,
-      platform: process.platform,
-      dbPath: dbCtx.dbPath,
-      journalMode: dbCtx.journalMode,
-      foreignKeysEnabled: dbCtx.foreignKeysEnabled,
-      synchronousMode: dbCtx.synchronousMode,
-      migrationsApplied: dbCtx.migrationsApplied,
-      deviceId: dbCtx.deviceId,
-      blobStorePath: blobStore.rootPath,
-      blobStoreMode: blobStore.mode,
-      uptimeMs: Math.max(0, Date.now() - startedAtMs),
-    });
-  });
+}: HandlerDeps): IpcHandlerMap {
+  return {
+    /* ── System & Role PIN Auth (Always Accessible for Lock/Unlock) ── */
+    [IPC_CHANNELS.SYSTEM_GET_HEALTH]: () =>
+      SystemHealthSchema.parse({
+        appVersion,
+        electronVersion: process.versions.electron ?? 'unknown',
+        nodeVersion: process.versions.node,
+        platform: process.platform,
+        dbPath: dbCtx.dbPath,
+        journalMode: dbCtx.journalMode,
+        foreignKeysEnabled: dbCtx.foreignKeysEnabled,
+        synchronousMode: dbCtx.synchronousMode,
+        migrationsApplied: dbCtx.migrationsApplied,
+        deviceId: dbCtx.deviceId,
+        blobStorePath: blobStore.rootPath,
+        blobStoreMode: blobStore.mode,
+        uptimeMs: Math.max(0, Date.now() - startedAtMs),
+      }),
 
-  ipcMain.handle(IPC_CHANNELS.SYSTEM_GET_SETTING, (_event, rawInput: unknown) => {
-    const { key } = GetSettingInputSchema.parse(rawInput);
-    return getLocalSetting(dbCtx.db, key);
-  });
+    [IPC_CHANNELS.SYSTEM_GET_SETTING]: (rawInput) => {
+      const { key } = GetSettingInputSchema.parse(rawInput);
+      return getLocalSetting(dbCtx.db, key);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.SYSTEM_SET_SETTING, (_event, rawInput: unknown) => {
-    const { key, value } = SetSettingInputSchema.parse(rawInput);
-    setLocalSetting(dbCtx.db, key, value);
-    return { ok: true as const };
-  });
+    [IPC_CHANNELS.SYSTEM_SET_SETTING]: (rawInput) => {
+      const { key, value } = SetSettingInputSchema.parse(rawInput);
+      if (key === 'idle_lock_minutes') {
+        roleSession.requireOwnerRole('change idle auto-lock settings');
+      }
+      setLocalSetting(dbCtx.db, key, value);
+      return { ok: true as const };
+    },
 
-  /* ── Workspace & Taxpayer Regime ── */
-  ipcMain.handle(IPC_CHANNELS.WORKSPACE_GET, () => getActiveWorkspace(dbCtx));
+    [IPC_CHANNELS.AUTH_GET_SESSION]: () => roleSession.getSession(),
 
-  ipcMain.handle(IPC_CHANNELS.WORKSPACE_SAVE, (_event, rawInput: unknown) =>
-    saveWorkspace(dbCtx, rawInput as SaveWorkspaceInput),
-  );
+    [IPC_CHANNELS.AUTH_CONFIGURE_PINS]: (rawInput) =>
+      roleSession.configurePins(rawInput as ConfigurePinsInput),
 
-  ipcMain.handle(IPC_CHANNELS.WORKSPACE_UPLOAD_LOGO, (_event, rawInput: unknown) =>
-    uploadWorkspaceLogo(dbCtx, blobStore, rawInput as UploadLogoInput),
-  );
+    [IPC_CHANNELS.AUTH_DISABLE_PINS]: () => roleSession.disablePins(),
 
-  ipcMain.handle(IPC_CHANNELS.WORKSPACE_GET_LOGO_DATA_URL, () =>
-    getWorkspaceLogoDataUrl(dbCtx, blobStore),
-  );
+    [IPC_CHANNELS.AUTH_UNLOCK_WITH_PIN]: (rawInput) =>
+      roleSession.unlockWithPin(rawInput as UnlockWithPinInput),
 
-  /* ── Inventory & Stock Movements ── */
-  ipcMain.handle(IPC_CHANNELS.INVENTORY_LIST, (_event, rawInput: unknown) =>
-    listItems(dbCtx, (rawInput ?? {}) as ListItemsInput),
-  );
+    [IPC_CHANNELS.AUTH_LOCK]: () => roleSession.lock(),
 
-  ipcMain.handle(IPC_CHANNELS.INVENTORY_SEARCH_AUTOCOMPLETE, (_event, rawInput: unknown) =>
-    searchItemsAutocomplete(dbCtx, rawInput as SearchAutocompleteInput),
-  );
+    [IPC_CHANNELS.AUTH_SET_IDLE_LOCK_MINUTES]: (rawInput) => {
+      const { minutes } = rawInput as { minutes: number };
+      return roleSession.setIdleAutoLockMinutes(minutes);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.INVENTORY_CREATE_ITEM, (_event, rawInput: unknown) =>
-    createItem(dbCtx, rawInput as CreateItemInput),
-  );
+    /* ── Workspace & Taxpayer Regime (Write = Owner Only) ── */
+    [IPC_CHANNELS.WORKSPACE_GET]: () => getActiveWorkspace(dbCtx),
 
-  ipcMain.handle(IPC_CHANNELS.INVENTORY_UPDATE_ITEM, (_event, rawInput: unknown) =>
-    updateItem(dbCtx, rawInput as UpdateItemInput),
-  );
+    [IPC_CHANNELS.WORKSPACE_SAVE]: (rawInput) => {
+      // Allow first-run onboarding when no workspace exists yet; require Owner once configured
+      if (getActiveWorkspace(dbCtx)) {
+        roleSession.requireOwnerRole('modify business profile or GST settings');
+      }
+      return saveWorkspace(dbCtx, rawInput as SaveWorkspaceInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.INVENTORY_DELETE_ITEM, (_event, rawInput: unknown) =>
-    softDeleteItem(dbCtx, rawInput as { id: string }),
-  );
+    [IPC_CHANNELS.WORKSPACE_UPLOAD_LOGO]: (rawInput) => {
+      roleSession.requireOwnerRole('upload business logo');
+      return uploadWorkspaceLogo(dbCtx, blobStore, rawInput as UploadLogoInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.INVENTORY_ADJUST_STOCK, (_event, rawInput: unknown) =>
-    adjustItemStock(dbCtx, rawInput as AdjustStockInput),
-  );
+    [IPC_CHANNELS.WORKSPACE_GET_LOGO_DATA_URL]: () => getWorkspaceLogoDataUrl(dbCtx, blobStore),
 
-  ipcMain.handle(IPC_CHANNELS.INVENTORY_GET_MOVEMENTS, (_event, rawInput: unknown) =>
-    getItemMovements(dbCtx, rawInput as { itemId: string; limit?: number }),
-  );
+    /* ── Inventory (Staff = Read-Only Stock Lookup; Mutations = Owner Only) ── */
+    [IPC_CHANNELS.INVENTORY_LIST]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return listItems(dbCtx, (rawInput ?? {}) as ListItemsInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.INVENTORY_GET_SUMMARY, () => getInventorySummary(dbCtx));
+    [IPC_CHANNELS.INVENTORY_SEARCH_AUTOCOMPLETE]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return searchItemsAutocomplete(dbCtx, rawInput as SearchAutocompleteInput);
+    },
 
-  /* ── Parties & Khata Ledger ── */
-  ipcMain.handle(IPC_CHANNELS.KHATA_LIST_PARTIES, (_event, rawInput: unknown) =>
-    listParties(dbCtx, (rawInput ?? {}) as ListPartiesInput),
-  );
+    [IPC_CHANNELS.INVENTORY_CREATE_ITEM]: (rawInput) => {
+      roleSession.requireOwnerRole('create inventory items');
+      return createItem(dbCtx, rawInput as CreateItemInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.KHATA_CREATE_PARTY, (_event, rawInput: unknown) =>
-    createParty(dbCtx, rawInput as CreatePartyInput),
-  );
+    [IPC_CHANNELS.INVENTORY_UPDATE_ITEM]: (rawInput) => {
+      roleSession.requireOwnerRole('edit inventory items');
+      return updateItem(dbCtx, rawInput as UpdateItemInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.KHATA_UPDATE_PARTY, (_event, rawInput: unknown) =>
-    updateParty(dbCtx, rawInput as UpdatePartyInput),
-  );
+    [IPC_CHANNELS.INVENTORY_DELETE_ITEM]: (rawInput) => {
+      roleSession.requireOwnerRole('delete inventory items');
+      return softDeleteItem(dbCtx, rawInput as { id: string });
+    },
 
-  ipcMain.handle(IPC_CHANNELS.KHATA_DELETE_PARTY, (_event, rawInput: unknown) =>
-    softDeleteParty(dbCtx, rawInput as { id: string }),
-  );
+    [IPC_CHANNELS.INVENTORY_ADJUST_STOCK]: (rawInput) => {
+      roleSession.requireOwnerRole('manually adjust stock quantities');
+      return adjustItemStock(dbCtx, rawInput as AdjustStockInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.KHATA_GET_STATEMENT, (_event, rawInput: unknown) => {
-    const { partyId } = rawInput as { partyId: string };
-    return getPartyStatement(dbCtx, partyId);
-  });
+    [IPC_CHANNELS.INVENTORY_GET_MOVEMENTS]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return getItemMovements(dbCtx, rawInput as { itemId: string; limit?: number });
+    },
 
-  ipcMain.handle(IPC_CHANNELS.KHATA_RECORD_PAYMENT, (_event, rawInput: unknown) =>
-    recordPayment(dbCtx, rawInput as RecordPaymentInput),
-  );
+    [IPC_CHANNELS.INVENTORY_GET_SUMMARY]: () => {
+      roleSession.requireUnlocked();
+      return getInventorySummary(dbCtx);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.KHATA_VOID_PAYMENT, (_event, rawInput: unknown) =>
-    voidPayment(dbCtx, rawInput as VoidPaymentInput),
-  );
+    /* ── Parties & Khata (Staff can view, create customer, receive Jama; Void/Delete/Payout = Owner) ── */
+    [IPC_CHANNELS.KHATA_LIST_PARTIES]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return listParties(dbCtx, (rawInput ?? {}) as ListPartiesInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.KHATA_GET_SUMMARY, () => getKhataSummary(dbCtx));
+    [IPC_CHANNELS.KHATA_CREATE_PARTY]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return createParty(dbCtx, rawInput as CreatePartyInput);
+    },
 
-  /* ── Sales Billing & GST Documents ── */
-  ipcMain.handle(IPC_CHANNELS.BILLING_LIST_DOCUMENTS, (_event, rawInput: unknown) =>
-    listSalesDocuments(dbCtx, (rawInput ?? {}) as ListSalesDocumentsInput),
-  );
+    [IPC_CHANNELS.KHATA_UPDATE_PARTY]: (rawInput) => {
+      roleSession.requireOwnerRole('edit party details');
+      return updateParty(dbCtx, rawInput as UpdatePartyInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.BILLING_GET_DOCUMENT, (_event, rawInput: unknown) => {
-    const { documentId } = rawInput as { documentId: string };
-    return getSalesDocument(dbCtx, documentId);
-  });
+    [IPC_CHANNELS.KHATA_DELETE_PARTY]: (rawInput) => {
+      roleSession.requireOwnerRole('delete a party');
+      return softDeleteParty(dbCtx, rawInput as { id: string });
+    },
 
-  ipcMain.handle(IPC_CHANNELS.BILLING_CREATE_DOCUMENT, (_event, rawInput: unknown) =>
-    createSalesDocument(dbCtx, rawInput as CreateSalesDocumentInput),
-  );
+    [IPC_CHANNELS.KHATA_GET_STATEMENT]: (rawInput) => {
+      roleSession.requireUnlocked();
+      const { partyId } = rawInput as { partyId: string };
+      return getPartyStatement(dbCtx, partyId);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.BILLING_CONVERT_ESTIMATE, (_event, rawInput: unknown) =>
-    convertEstimateToInvoice(dbCtx, rawInput as ConvertEstimateInput),
-  );
+    [IPC_CHANNELS.KHATA_RECORD_PAYMENT]: (rawInput) => {
+      roleSession.requireUnlocked();
+      const input = rawInput as RecordPaymentInput;
+      if (input.direction === 'OUT') {
+        roleSession.requireOwnerRole('record outgoing supplier/party payouts');
+      }
+      return recordPayment(dbCtx, input, roleSession.getActiveRole());
+    },
 
-  ipcMain.handle(IPC_CHANNELS.BILLING_SETTLE_PAYMENT, (_event, rawInput: unknown) =>
-    settleInvoicePayment(dbCtx, rawInput as SettleInvoicePaymentInput),
-  );
+    [IPC_CHANNELS.KHATA_VOID_PAYMENT]: (rawInput) => {
+      roleSession.requireOwnerRole('void a Khata payment');
+      return voidPayment(dbCtx, rawInput as VoidPaymentInput, roleSession.getActiveRole());
+    },
 
-  ipcMain.handle(IPC_CHANNELS.BILLING_VOID_DOCUMENT, (_event, rawInput: unknown) =>
-    voidSalesDocument(dbCtx, rawInput as VoidSalesDocumentInput),
-  );
+    [IPC_CHANNELS.KHATA_GET_SUMMARY]: () => {
+      roleSession.requireUnlocked();
+      return getKhataSummary(dbCtx);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.BILLING_GET_SUMMARY, () => getSalesSummary(dbCtx));
+    /* ── Sales Billing (Staff can create/settle bills; Voiding = Owner Only) ── */
+    [IPC_CHANNELS.BILLING_LIST_DOCUMENTS]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return listSalesDocuments(dbCtx, (rawInput ?? {}) as ListSalesDocumentsInput);
+    },
 
-  /* ── Offline A4/A5 Invoice PDF & Native Print ── */
-  ipcMain.handle(IPC_CHANNELS.PDF_GET_PREVIEW_HTML, (_event, rawInput: unknown) =>
-    getInvoicePreview(dbCtx, blobStore, rawInput as InvoicePdfRequest),
-  );
+    [IPC_CHANNELS.BILLING_GET_DOCUMENT]: (rawInput) => {
+      roleSession.requireUnlocked();
+      const { documentId } = rawInput as { documentId: string };
+      return getSalesDocument(dbCtx, documentId);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.PDF_GENERATE_BUFFER, async (_event, rawInput: unknown) => {
-    const res = await generateAndCacheInvoicePdf(dbCtx, blobStore, rawInput as InvoicePdfRequest);
-    return { blobKey: res.blobKey, docNumber: res.docNumber, byteLength: res.buffer.byteLength };
-  });
+    [IPC_CHANNELS.BILLING_CREATE_DOCUMENT]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return createSalesDocument(
+        dbCtx,
+        rawInput as CreateSalesDocumentInput,
+        roleSession.getActiveRole(),
+      );
+    },
 
-  ipcMain.handle(IPC_CHANNELS.PDF_SAVE_AS, (_event, rawInput: unknown) =>
-    saveInvoicePdfWithDialog(dbCtx, blobStore, rawInput as InvoicePdfRequest),
-  );
+    [IPC_CHANNELS.BILLING_CONVERT_ESTIMATE]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return convertEstimateToInvoice(
+        dbCtx,
+        rawInput as ConvertEstimateInput,
+        roleSession.getActiveRole(),
+      );
+    },
 
-  ipcMain.handle(IPC_CHANNELS.PDF_PRINT, (_event, rawInput: unknown) =>
-    printInvoiceNative(dbCtx, blobStore, rawInput as InvoicePdfRequest),
-  );
+    [IPC_CHANNELS.BILLING_SETTLE_PAYMENT]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return settleInvoicePayment(
+        dbCtx,
+        rawInput as SettleInvoicePaymentInput,
+        roleSession.getActiveRole(),
+      );
+    },
 
-  /* ── Purchases & Purchase Orders ── */
-  ipcMain.handle(IPC_CHANNELS.PURCHASES_LIST_DOCUMENTS, (_event, rawInput: unknown) =>
-    listPurchaseDocuments(dbCtx, (rawInput ?? {}) as ListPurchaseDocumentsInput),
-  );
+    [IPC_CHANNELS.BILLING_VOID_DOCUMENT]: (rawInput) => {
+      roleSession.requireOwnerRole('void a sales invoice or credit note');
+      return voidSalesDocument(
+        dbCtx,
+        rawInput as VoidSalesDocumentInput,
+        roleSession.getActiveRole(),
+      );
+    },
 
-  ipcMain.handle(IPC_CHANNELS.PURCHASES_GET_DOCUMENT, (_event, rawInput: unknown) => {
-    const { documentId } = rawInput as { documentId: string };
-    return hydratePurchaseDocument(dbCtx, documentId);
-  });
+    [IPC_CHANNELS.BILLING_GET_SUMMARY]: () => {
+      roleSession.requireUnlocked();
+      return getSalesSummary(dbCtx);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.PURCHASES_CREATE_PO, (_event, rawInput: unknown) =>
-    createPurchaseOrder(dbCtx, rawInput as CreatePurchaseOrderInput),
-  );
+    /* ── Offline A4/A5 Invoice PDF & Native Print (Unlocked Staff + Owner) ── */
+    [IPC_CHANNELS.PDF_GET_PREVIEW_HTML]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return getInvoicePreview(dbCtx, blobStore, rawInput as InvoicePdfRequest);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.PURCHASES_UPDATE_PO_STATUS, (_event, rawInput: unknown) =>
-    updatePurchaseOrderStatus(dbCtx, rawInput as UpdatePoStatusInput),
-  );
+    [IPC_CHANNELS.PDF_GENERATE_BUFFER]: async (rawInput) => {
+      roleSession.requireUnlocked();
+      const res = await generateAndCacheInvoicePdf(dbCtx, blobStore, rawInput as InvoicePdfRequest);
+      return { blobKey: res.blobKey, docNumber: res.docNumber, byteLength: res.buffer.byteLength };
+    },
 
-  ipcMain.handle(IPC_CHANNELS.PURCHASES_CREATE_BILL, (_event, rawInput: unknown) =>
-    createPurchaseBill(dbCtx, rawInput as CreatePurchaseBillInput),
-  );
+    [IPC_CHANNELS.PDF_SAVE_AS]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return saveInvoicePdfWithDialog(dbCtx, blobStore, rawInput as InvoicePdfRequest);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.PURCHASES_SETTLE_PAYMENT, (_event, rawInput: unknown) =>
-    settlePurchasePayment(dbCtx, rawInput as SettleInvoicePaymentInput),
-  );
+    [IPC_CHANNELS.PDF_PRINT]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return printInvoiceNative(dbCtx, blobStore, rawInput as InvoicePdfRequest);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.PURCHASES_VOID_BILL, (_event, rawInput: unknown) =>
-    voidPurchaseBill(dbCtx, rawInput as VoidSalesDocumentInput),
-  );
+    /* ── Purchases & POs (Writes/Voids = Owner Only) ── */
+    [IPC_CHANNELS.PURCHASES_LIST_DOCUMENTS]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return listPurchaseDocuments(dbCtx, (rawInput ?? {}) as ListPurchaseDocumentsInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.PURCHASES_GET_SUMMARY, () => getPurchaseSummary(dbCtx));
+    [IPC_CHANNELS.PURCHASES_GET_DOCUMENT]: (rawInput) => {
+      roleSession.requireUnlocked();
+      const { documentId } = rawInput as { documentId: string };
+      return hydratePurchaseDocument(dbCtx, documentId);
+    },
 
-  /* ── Expenses ── */
-  ipcMain.handle(IPC_CHANNELS.EXPENSES_LIST, () => listExpenses(dbCtx));
+    [IPC_CHANNELS.PURCHASES_CREATE_PO]: (rawInput) => {
+      roleSession.requireOwnerRole('create Purchase Orders');
+      return createPurchaseOrder(dbCtx, rawInput as CreatePurchaseOrderInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.EXPENSES_CREATE, (_event, rawInput: unknown) =>
-    createExpense(dbCtx, blobStore, rawInput as CreateExpenseInput),
-  );
+    [IPC_CHANNELS.PURCHASES_UPDATE_PO_STATUS]: (rawInput) => {
+      roleSession.requireOwnerRole('update Purchase Order status');
+      return updatePurchaseOrderStatus(dbCtx, rawInput as UpdatePoStatusInput);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.EXPENSES_VOID, (_event, rawInput: unknown) => {
-    const { expenseId, reason } = rawInput as { expenseId: string; reason?: string };
-    return voidExpense(dbCtx, expenseId, reason);
-  });
+    [IPC_CHANNELS.PURCHASES_CREATE_BILL]: (rawInput) => {
+      roleSession.requireOwnerRole('post supplier Purchase Bills');
+      return createPurchaseBill(
+        dbCtx,
+        rawInput as CreatePurchaseBillInput,
+        roleSession.getActiveRole(),
+      );
+    },
 
-  /* ── Daybook & Profit & Loss ── */
-  ipcMain.handle(IPC_CHANNELS.REPORTS_GET_DAYBOOK, (_event, rawInput: unknown) =>
-    getDaybook(dbCtx, (rawInput ?? {}) as DateRangeInput),
-  );
+    [IPC_CHANNELS.PURCHASES_SETTLE_PAYMENT]: (rawInput) => {
+      roleSession.requireOwnerRole('record supplier bill payouts');
+      return settlePurchasePayment(
+        dbCtx,
+        rawInput as SettleInvoicePaymentInput,
+        roleSession.getActiveRole(),
+      );
+    },
 
-  ipcMain.handle(IPC_CHANNELS.REPORTS_GET_PNL, (_event, rawInput: unknown) =>
-    getProfitAndLoss(dbCtx, (rawInput ?? {}) as DateRangeInput),
-  );
+    [IPC_CHANNELS.PURCHASES_VOID_BILL]: (rawInput) => {
+      roleSession.requireOwnerRole('void a Purchase Bill');
+      return voidPurchaseBill(
+        dbCtx,
+        rawInput as VoidSalesDocumentInput,
+        roleSession.getActiveRole(),
+      );
+    },
 
-  /* ── Export-Only GST Compliance & Manual IRN ── */
-  ipcMain.handle(IPC_CHANNELS.GST_GET_PERIOD_REPORT, (_event, rawInput: unknown) =>
-    getGstPeriodReport(dbCtx, rawInput as GstPeriodInput),
-  );
+    [IPC_CHANNELS.PURCHASES_GET_SUMMARY]: () => {
+      roleSession.requireUnlocked();
+      return getPurchaseSummary(dbCtx);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.GST_EXPORT_GSTR1, (_event, rawInput: unknown) =>
-    exportGstr1WithDialog(dbCtx, rawInput as ExportGstr1Input),
-  );
+    /* ── Expenses (Owner Only) ── */
+    [IPC_CHANNELS.EXPENSES_LIST]: () => {
+      roleSession.requireOwnerRole('view shop expenses');
+      return listExpenses(dbCtx);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.GST_EXPORT_GSTR3B, (_event, rawInput: unknown) =>
-    exportGstr3bWithDialog(dbCtx, rawInput as ExportGstr3bInput),
-  );
+    [IPC_CHANNELS.EXPENSES_CREATE]: (rawInput) => {
+      roleSession.requireOwnerRole('record shop expenses');
+      return createExpense(
+        dbCtx,
+        blobStore,
+        rawInput as CreateExpenseInput,
+        roleSession.getActiveRole(),
+      );
+    },
 
-  ipcMain.handle(IPC_CHANNELS.GST_EXPORT_NIC_EINVOICE, (_event, rawInput: unknown) =>
-    exportNicEInvoiceWithDialog(dbCtx, rawInput as ExportNicEInvoiceInput),
-  );
+    [IPC_CHANNELS.EXPENSES_VOID]: (rawInput) => {
+      roleSession.requireOwnerRole('void a shop expense');
+      const { expenseId, reason } = rawInput as { expenseId: string; reason?: string };
+      return voidExpense(dbCtx, expenseId, reason, roleSession.getActiveRole());
+    },
 
-  ipcMain.handle(IPC_CHANNELS.GST_ATTACH_MANUAL_IRN, (_event, rawInput: unknown) =>
-    attachManualIrn(dbCtx, rawInput as AttachManualIrnInput),
-  );
+    /* ── Reports (Daybook = Unlocked; P&L = Owner Only) ── */
+    [IPC_CHANNELS.REPORTS_GET_DAYBOOK]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return getDaybook(dbCtx, (rawInput ?? {}) as DateRangeInput);
+    },
+
+    [IPC_CHANNELS.REPORTS_GET_PNL]: (rawInput) => {
+      roleSession.requireOwnerRole('view Profit & Loss reports');
+      return getProfitAndLoss(dbCtx, (rawInput ?? {}) as DateRangeInput);
+    },
+
+    /* ── Export-Only GST Compliance & Manual IRN (Owner Only) ── */
+    [IPC_CHANNELS.GST_GET_PERIOD_REPORT]: (rawInput) => {
+      roleSession.requireOwnerRole('access GST compliance reports');
+      return getGstPeriodReport(dbCtx, rawInput as GstPeriodInput);
+    },
+
+    [IPC_CHANNELS.GST_EXPORT_GSTR1]: (rawInput) => {
+      roleSession.requireOwnerRole('export GSTR-1 files');
+      return exportGstr1WithDialog(dbCtx, rawInput as ExportGstr1Input);
+    },
+
+    [IPC_CHANNELS.GST_EXPORT_GSTR3B]: (rawInput) => {
+      roleSession.requireOwnerRole('export GSTR-3B files');
+      return exportGstr3bWithDialog(dbCtx, rawInput as ExportGstr3bInput);
+    },
+
+    [IPC_CHANNELS.GST_EXPORT_NIC_EINVOICE]: (rawInput) => {
+      roleSession.requireOwnerRole('export NIC e-Invoice JSON');
+      return exportNicEInvoiceWithDialog(dbCtx, rawInput as ExportNicEInvoiceInput);
+    },
+
+    [IPC_CHANNELS.GST_ATTACH_MANUAL_IRN]: (rawInput) => {
+      roleSession.requireOwnerRole('attach manual IRN details');
+      return attachManualIrn(dbCtx, rawInput as AttachManualIrnInput);
+    },
+  };
+}
+
+export function registerIpcHandlers(deps: HandlerDeps): void {
+  const handlers = createIpcHandlerMap(deps);
+  for (const [channel, handler] of Object.entries(handlers)) {
+    ipcMain.handle(channel, (_event, rawInput: unknown) => handler(rawInput));
+  }
 }

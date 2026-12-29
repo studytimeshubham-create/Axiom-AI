@@ -64,4 +64,11 @@ export const IPC_CHANNELS = {
   GST_EXPORT_GSTR3B: 'gst:exportGstr3b',
   GST_EXPORT_NIC_EINVOICE: 'gst:exportNicEInvoice',
   GST_ATTACH_MANUAL_IRN: 'gst:attachManualIrn',
+
+  AUTH_GET_SESSION: 'auth:getSession',
+  AUTH_CONFIGURE_PINS: 'auth:configurePins',
+  AUTH_DISABLE_PINS: 'auth:disablePins',
+  AUTH_UNLOCK_WITH_PIN: 'auth:unlockWithPin',
+  AUTH_LOCK: 'auth:lock',
+  AUTH_SET_IDLE_LOCK_MINUTES: 'auth:setIdleLockMinutes',
 } as const;

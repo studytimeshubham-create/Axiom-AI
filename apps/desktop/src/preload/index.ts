@@ -5,6 +5,7 @@ import type {
   AdjustStockInput,
   AllowedSettingKey,
   AttachManualIrnInput,
+  ConfigurePinsInput,
   ConvertEstimateInput,
   CreateExpenseInput,
   CreateItemInput,
@@ -35,6 +36,7 @@ import type {
   PurchaseDocumentDto,
   PurchaseSummaryDto,
   RecordPaymentInput,
+  RoleSessionDto,
   SalesDocumentDto,
   SalesSummaryDto,
   SavePdfResponse,
@@ -44,6 +46,7 @@ import type {
   StockMovementDto,
   SystemHealth,
   ThemeMode,
+  UnlockWithPinInput,
   UpdateItemInput,
   UpdatePartyInput,
   UpdatePoStatusInput,
@@ -59,8 +62,16 @@ export interface AxiomBridge {
     getSetting: <T = ThemeMode | boolean>(key: AllowedSettingKey) => Promise<T | null>;
     setSetting: (
       key: AllowedSettingKey,
-      value: ThemeMode | boolean,
+      value: ThemeMode | boolean | number,
     ) => Promise<{ ok: true }>;
+  };
+  auth: {
+    getSession: () => Promise<RoleSessionDto>;
+    configurePins: (input: ConfigurePinsInput) => Promise<RoleSessionDto>;
+    disablePins: () => Promise<RoleSessionDto>;
+    unlockWithPin: (input: UnlockWithPinInput) => Promise<RoleSessionDto>;
+    lock: () => Promise<RoleSessionDto>;
+    setIdleLockMinutes: (minutes: number) => Promise<RoleSessionDto>;
   };
   workspace: {
     get: () => Promise<WorkspaceDto | null>;
@@ -143,6 +154,15 @@ const axiomBridge: AxiomBridge = {
     getSetting: (key) => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_GET_SETTING, { key }),
     setSetting: (key, value) =>
       ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_SET_SETTING, { key, value }),
+  },
+  auth: {
+    getSession: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_GET_SESSION),
+    configurePins: (input) => ipcRenderer.invoke(IPC_CHANNELS.AUTH_CONFIGURE_PINS, input),
+    disablePins: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_DISABLE_PINS),
+    unlockWithPin: (input) => ipcRenderer.invoke(IPC_CHANNELS.AUTH_UNLOCK_WITH_PIN, input),
+    lock: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_LOCK),
+    setIdleLockMinutes: (minutes) =>
+      ipcRenderer.invoke(IPC_CHANNELS.AUTH_SET_IDLE_LOCK_MINUTES, { minutes }),
   },
   workspace: {
     get: () => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_GET),

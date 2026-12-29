@@ -331,4 +331,22 @@ export const LOCAL_MIGRATIONS: SqlMigration[] = [
         ON expenses(workspace_id, expense_date);
     `,
   },
+  {
+    id: '0006_local_role_pins',
+    sql: `
+      CREATE TABLE IF NOT EXISTS local_pin_profiles (
+        id TEXT PRIMARY KEY NOT NULL,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        role TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        pin_hash TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_pin_profiles_workspace_role
+        ON local_pin_profiles(workspace_id, role);
+    `,
+  },
 ];

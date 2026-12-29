@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
 import { initDatabase, type DatabaseContext } from './db/database';
 import { LocalBlobStore } from './storage/blobStore';
+import { RoleSessionManager } from './security/roleGuard';
 import { registerIpcHandlers } from './ipc/registerHandlers';
 
 const startedAtMs = Date.now();
@@ -72,10 +73,12 @@ void app.whenReady().then(() => {
 
   dbCtx = initDatabase(dbPath);
   const blobStore = new LocalBlobStore(blobsDir);
+  const roleSession = new RoleSessionManager(dbCtx);
 
   registerIpcHandlers({
     dbCtx,
     blobStore,
+    roleSession,
     appVersion: app.getVersion(),
     startedAtMs,
   });
