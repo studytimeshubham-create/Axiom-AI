@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+dist-electron/
+out/
+release/
+build/
+.wrangler/
+
+# Environment & Secrets (NEVER commit API keys or Google OAuth credentials)
+.env
+.env.*
+!.env.example
+secrets/
+*oauth*.json
+*client_secret*.json
+*.pem
+*.key
+
+# Local SQLite databases & app data
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+local-blobs/
+
+# Logs & OS artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Test & coverage
+coverage/
+.vitest/
