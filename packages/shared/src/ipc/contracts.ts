@@ -996,3 +996,26 @@ export {
   type TtsSynthesizeResult,
   type TtsTestInput,
 } from '../ai/contracts';
+
+export {
+  CommitVoiceActionInputSchema,
+  CommitVoiceActionResponseSchema,
+  VoiceNavigationActionSchema,
+  VoicePartyCandidateSchema,
+  VoiceProposedActionSchema,
+  VoiceProposedInvoiceDraftSchema,
+  VoiceProposedPaymentSchema,
+  VoiceSubmitInputSchema,
+  VoiceToolNameSchema,
+  VoiceTurnResponseSchema,
+  type CommitVoiceActionInput,
+  type CommitVoiceActionResponse,
+  type VoiceNavigationAction,
+  type VoicePartyCandidate,
+  type VoiceProposedAction,
+  type VoiceProposedInvoiceDraft,
+  type VoiceProposedPayment,
+  type VoiceSubmitInput,
+  type VoiceToolName,
+  type VoiceTurnResponse,
+} from '../voice/contracts';

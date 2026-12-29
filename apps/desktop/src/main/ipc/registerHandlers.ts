@@ -9,6 +9,7 @@ import {
   type AttachManualIrnInput,
   type CloudLoginInput,
   type CloudRegisterInput,
+  type CommitVoiceActionInput,
   type ConfigurePinsInput,
   type ConvertEstimateInput,
   type CreateExpenseInput,
@@ -41,12 +42,14 @@ import {
   type UploadLogoInput,
   type VoidPaymentInput,
   type VoidSalesDocumentInput,
+  type VoiceSubmitInput,
 } from '@axiom/shared/ipc';
 import { getLocalSetting, setLocalSetting, type DatabaseContext } from '../db/database';
 import type { BlobStorageAdapter } from '../storage/blobStore';
 import { RoleSessionManager } from '../security/roleGuard';
 import { SyncEngine } from '../sync/syncEngine';
 import { AIGateway } from '../ai/aiGateway';
+import { VoiceOrchestrator } from '../ai/voiceOrchestrator';
 import { TTSGateway } from '../tts/ttsGateway';
 import {
   getActiveWorkspace,
@@ -121,6 +124,7 @@ export interface HandlerDeps {
   syncEngine?: SyncEngine;
   aiGateway?: AIGateway;
   ttsGateway?: TTSGateway;
+  voiceOrchestrator?: VoiceOrchestrator;
   appVersion: string;
   startedAtMs: number;
 }
@@ -138,6 +142,7 @@ export function createIpcHandlerMap({
   syncEngine = new SyncEngine(dbCtx),
   aiGateway = new AIGateway(dbCtx),
   ttsGateway = new TTSGateway(aiGateway.store),
+  voiceOrchestrator = new VoiceOrchestrator(dbCtx, aiGateway, ttsGateway, roleSession),
   appVersion,
   startedAtMs,
 }: HandlerDeps): IpcHandlerMap {
@@ -542,6 +547,18 @@ export function createIpcHandlerMap({
     [IPC_CHANNELS.TTS_TEST_SAMPLE]: (rawInput) => {
       roleSession.requireUnlocked();
       return ttsGateway.synthesize(rawInput as TtsTestInput);
+    },
+
+    /* ── Slice 11: Multilingual Voice Assistant (Role-aware + Mandatory Write Confirmation Tokens) ── */
+    [IPC_CHANNELS.VOICE_SUBMIT]: (rawInput) =>
+      voiceOrchestrator.handleVoiceTurn(rawInput as VoiceSubmitInput),
+
+    [IPC_CHANNELS.VOICE_COMMIT_ACTION]: (rawInput) =>
+      voiceOrchestrator.commitConfirmedAction(rawInput as CommitVoiceActionInput),
+
+    [IPC_CHANNELS.VOICE_CANCEL_ACTION]: (rawInput) => {
+      const { confirmationToken } = rawInput as { confirmationToken: string };
+      return voiceOrchestrator.cancelProposedAction(confirmationToken);
     },
   };
 }

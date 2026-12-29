@@ -85,4 +85,8 @@ export const IPC_CHANNELS = {
   AI_TEST_PROVIDER: 'ai:testProvider',
   AI_SIMULATE_FAILOVER: 'ai:simulateFailover',
   TTS_TEST_SAMPLE: 'tts:testSample',
+
+  VOICE_SUBMIT: 'voice:submit',
+  VOICE_COMMIT_ACTION: 'voice:commitConfirmedAction',
+  VOICE_CANCEL_ACTION: 'voice:cancelProposedAction',
 } as const;

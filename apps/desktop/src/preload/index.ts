@@ -10,6 +10,8 @@ import type {
   CloudLoginInput,
   CloudRegisterInput,
   CloudSyncStatusDto,
+  CommitVoiceActionInput,
+  CommitVoiceActionResponse,
   ConfigurePinsInput,
   ConvertEstimateInput,
   CreateExpenseInput,
@@ -65,6 +67,8 @@ import type {
   UploadLogoInput,
   VoidPaymentInput,
   VoidSalesDocumentInput,
+  VoiceSubmitInput,
+  VoiceTurnResponse,
   WorkspaceDto,
 } from '@axiom/shared/ipc';
 
@@ -174,6 +178,11 @@ export interface AxiomBridge {
     simulateFailover: () => Promise<FailoverSimulationResult>;
     testTtsSample: (input: TtsTestInput) => Promise<TtsSynthesizeResult>;
   };
+  voice: {
+    submit: (input: VoiceSubmitInput) => Promise<VoiceTurnResponse>;
+    commitConfirmedAction: (input: CommitVoiceActionInput) => Promise<CommitVoiceActionResponse>;
+    cancelProposedAction: (confirmationToken: string) => Promise<{ ok: true }>;
+  };
 }
 
 const axiomBridge: AxiomBridge = {
@@ -280,6 +289,13 @@ const axiomBridge: AxiomBridge = {
     testProvider: (providerId) => ipcRenderer.invoke(IPC_CHANNELS.AI_TEST_PROVIDER, { providerId }),
     simulateFailover: () => ipcRenderer.invoke(IPC_CHANNELS.AI_SIMULATE_FAILOVER),
     testTtsSample: (input) => ipcRenderer.invoke(IPC_CHANNELS.TTS_TEST_SAMPLE, input),
+  },
+  voice: {
+    submit: (input) => ipcRenderer.invoke(IPC_CHANNELS.VOICE_SUBMIT, input),
+    commitConfirmedAction: (input) =>
+      ipcRenderer.invoke(IPC_CHANNELS.VOICE_COMMIT_ACTION, input),
+    cancelProposedAction: (confirmationToken) =>
+      ipcRenderer.invoke(IPC_CHANNELS.VOICE_CANCEL_ACTION, { confirmationToken }),
   },
 };
 

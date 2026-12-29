@@ -20,6 +20,7 @@ import {
   type PartyWithBalanceDto,
   type PaymentDirection,
 } from '@axiom/shared';
+import { useUiStore } from '../../store/uiStore';
 import { PartyFormSheet } from './PartyFormSheet';
 import { RecordPaymentModal } from './RecordPaymentModal';
 
@@ -54,10 +55,18 @@ function formatPartyBalanceBadge(netPaise: number): {
 
 export function PartiesKhataView() {
   const queryClient = useQueryClient();
+  const { voiceNavTarget, clearVoiceNavTarget } = useUiStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [partyFilter, setPartyFilter] = useState<PartyFilter>('ALL');
   const [balanceFilter, setBalanceFilter] = useState<BalanceFilter>('ALL');
   const [selectedPartyId, setSelectedPartyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (voiceNavTarget?.partyId) {
+      setSelectedPartyId(voiceNavTarget.partyId);
+      clearVoiceNavTarget();
+    }
+  }, [voiceNavTarget, clearVoiceNavTarget]);
   const [sheetState, setSheetState] = useState<{ open: boolean; party: PartyWithBalanceDto | null }>({
     open: false,
     party: null,

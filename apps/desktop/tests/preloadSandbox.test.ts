@@ -68,6 +68,7 @@ describe('Sandboxed Electron Preload Bridge', () => {
       'reports',
       'sync',
       'system',
+      'voice',
       'workspace',
     ]);
     expect(res.hasWorkspaceSave).toBe(true);

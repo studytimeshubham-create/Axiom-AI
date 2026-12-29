@@ -10,3 +10,4 @@ export * from './gst/taxEngine';
 export * from './gst/compliance';
 export * from './sync/contracts';
 export * from './ai/contracts';
+export * from './voice/contracts';

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { Mic } from 'lucide-react';
 import type { LocalRole } from '@axiom/shared';
 import { NavigationRail } from './components/m3/NavigationRail';
 import { TopAppBar } from './components/m3/TopAppBar';
@@ -13,6 +14,7 @@ import { PartiesKhataView } from './features/khata/PartiesKhataView';
 import { PurchasesHubView } from './features/purchases/PurchasesHubView';
 import { RoutePlaceholder } from './features/placeholders/RoutePlaceholder';
 import { SettingsView } from './features/settings/SettingsView';
+import { VoiceSideSheet } from './features/voice/VoiceSideSheet';
 import { OnboardingView } from './features/workspace/OnboardingView';
 import { useUiStore } from './store/uiStore';
 import { applyM3Theme } from './theme/m3Theme';
@@ -27,7 +29,8 @@ const queryClient = new QueryClient({
 });
 
 function Shell() {
-  const { activeRoute, setActiveRoute, setThemeMode, setNavExpanded } = useUiStore();
+  const { activeRoute, setActiveRoute, setThemeMode, setNavExpanded, voiceSheetOpen, toggleVoiceSheet } =
+    useUiStore();
   const [roleModal, setRoleModal] = useState<{ open: boolean; preferredRole?: LocalRole }>({
     open: false,
   });
@@ -61,17 +64,20 @@ function Shell() {
     enabled: Boolean(workspace),
   });
 
-  // Global Ctrl+L hotkey for quick lock / role switch
+  // Global Ctrl+L (role lock) & Ctrl+Space (Voice Assistant) hotkeys
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l' && roleSession?.pinsEnabled) {
         e.preventDefault();
         setRoleModal({ open: true });
+      } else if (e.ctrlKey && e.code === 'Space') {
+        e.preventDefault();
+        toggleVoiceSheet();
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [roleSession?.pinsEnabled]);
+  }, [roleSession?.pinsEnabled, toggleVoiceSheet]);
 
   // Idle auto-lock timer
   useEffect(() => {
@@ -164,6 +170,19 @@ function Shell() {
         <TopAppBar onRequestSwitchRole={() => setRoleModal({ open: true })} />
         <main className="flex-1 overflow-y-auto bg-surface">{renderMainContent()}</main>
       </div>
+      {!voiceSheetOpen && (
+        <button
+          type="button"
+          onClick={toggleVoiceSheet}
+          title="Axiom Voice Assistant (Ctrl+Space)"
+          aria-label="Open Axiom Voice Assistant"
+          className="fixed right-6 bottom-6 z-30 flex h-14 items-center gap-2 rounded-2xl bg-primary px-4 text-xs font-semibold text-on-primary shadow-lg transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          <Mic className="h-5 w-5" />
+          <span>Voice AI</span>
+        </button>
+      )}
+      <VoiceSideSheet />
       {roleSession?.pinsEnabled && (roleSession.isLocked || roleModal.open) && (
         <RoleLockOverlay
           session={roleSession}

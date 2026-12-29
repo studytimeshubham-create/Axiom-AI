@@ -19,6 +19,7 @@
     "tests/gstExports.test.ts",
     "tests/rolePins.test.ts",
     "tests/syncConvergence.test.ts",
-    "tests/aiAndTtsGateway.test.ts"
+    "tests/aiAndTtsGateway.test.ts",
+    "tests/voiceAssistant.test.ts"
   ]
 }
