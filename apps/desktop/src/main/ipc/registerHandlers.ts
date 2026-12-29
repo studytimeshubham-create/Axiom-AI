@@ -5,6 +5,7 @@ import {
   SetSettingInputSchema,
   SystemHealthSchema,
   type AdjustStockInput,
+  type AiProviderId,
   type AttachManualIrnInput,
   type CloudLoginInput,
   type CloudRegisterInput,
@@ -27,10 +28,12 @@ import {
   type ListPurchaseDocumentsInput,
   type ListSalesDocumentsInput,
   type RecordPaymentInput,
+  type SaveAiSettingsInput,
   type SaveWorkspaceInput,
   type SearchAutocompleteInput,
   type SettleInvoicePaymentInput,
   type SyncConfigureInput,
+  type TtsTestInput,
   type UnlockWithPinInput,
   type UpdateItemInput,
   type UpdatePartyInput,
@@ -43,6 +46,8 @@ import { getLocalSetting, setLocalSetting, type DatabaseContext } from '../db/da
 import type { BlobStorageAdapter } from '../storage/blobStore';
 import { RoleSessionManager } from '../security/roleGuard';
 import { SyncEngine } from '../sync/syncEngine';
+import { AIGateway } from '../ai/aiGateway';
+import { TTSGateway } from '../tts/ttsGateway';
 import {
   getActiveWorkspace,
   getWorkspaceLogoDataUrl,
@@ -114,6 +119,8 @@ export interface HandlerDeps {
   blobStore: BlobStorageAdapter;
   roleSession: RoleSessionManager;
   syncEngine?: SyncEngine;
+  aiGateway?: AIGateway;
+  ttsGateway?: TTSGateway;
   appVersion: string;
   startedAtMs: number;
 }
@@ -129,6 +136,8 @@ export function createIpcHandlerMap({
   blobStore,
   roleSession,
   syncEngine = new SyncEngine(dbCtx),
+  aiGateway = new AIGateway(dbCtx),
+  ttsGateway = new TTSGateway(aiGateway.store),
   appVersion,
   startedAtMs,
 }: HandlerDeps): IpcHandlerMap {
@@ -506,6 +515,33 @@ export function createIpcHandlerMap({
     [IPC_CHANNELS.SYNC_NOW]: () => {
       roleSession.requireUnlocked();
       return syncEngine.syncNow();
+    },
+
+    /* ── Slice 10: BYOK AI & TTS Gateway (Config/Keys = Owner Only; Never returns raw secrets) ── */
+    [IPC_CHANNELS.AI_GET_CONFIG]: () => {
+      roleSession.requireOwnerRole('view AI provider and API key settings');
+      return aiGateway.getConfig();
+    },
+
+    [IPC_CHANNELS.AI_SAVE_CONFIG]: (rawInput) => {
+      roleSession.requireOwnerRole('modify AI provider keys or fallback chain');
+      return aiGateway.saveConfig(rawInput as SaveAiSettingsInput);
+    },
+
+    [IPC_CHANNELS.AI_TEST_PROVIDER]: (rawInput) => {
+      roleSession.requireOwnerRole('test AI provider connections');
+      const { providerId } = rawInput as { providerId: AiProviderId };
+      return aiGateway.testProvider(providerId);
+    },
+
+    [IPC_CHANNELS.AI_SIMULATE_FAILOVER]: () => {
+      roleSession.requireOwnerRole('run AI failover simulation');
+      return aiGateway.simulateFailover();
+    },
+
+    [IPC_CHANNELS.TTS_TEST_SAMPLE]: (rawInput) => {
+      roleSession.requireUnlocked();
+      return ttsGateway.synthesize(rawInput as TtsTestInput);
     },
   };
 }

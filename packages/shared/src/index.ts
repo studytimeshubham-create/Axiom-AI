@@ -9,3 +9,4 @@ export * from './india/upi';
 export * from './gst/taxEngine';
 export * from './gst/compliance';
 export * from './sync/contracts';
+export * from './ai/contracts';

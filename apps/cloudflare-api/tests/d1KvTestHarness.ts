@@ -111,7 +111,7 @@ export function createTestWorkerEnv(
   const env: WorkerBindings = {
     DB: db,
     SESSIONS: createMemoryKvShim(),
-    ENVIRONMENT: 'development',
+    ENVIRONMENT: 'production',
     JWT_SECRET: 'test-suite-jwt-secret-key-at-least-32-chars',
     GOOGLE_CLIENT_ID: '871193070109-test.apps.googleusercontent.com',
   };

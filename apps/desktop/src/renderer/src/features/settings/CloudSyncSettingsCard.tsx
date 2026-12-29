@@ -17,7 +17,7 @@ export function CloudSyncSettingsCard() {
     queryFn: () => window.axiom.sync.getStatus(),
   });
 
-  const [apiBaseUrl, setApiBaseUrl] = useState('http://127.0.0.1:8787');
+  const [apiBaseUrl, setApiBaseUrl] = useState('https://axiom-ai-api.axiom-ai-shubham.workers.dev');
   const [seriesSuffix, setSeriesSuffix] = useState('');
   const [authTab, setAuthTab] = useState<'LOGIN' | 'REGISTER'>('LOGIN');
   const [email, setEmail] = useState('');

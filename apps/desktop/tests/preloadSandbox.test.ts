@@ -56,6 +56,7 @@ describe('Sandboxed Electron Preload Bridge', () => {
     expect(res.hasRequire).toBe(false);
     expect(res.hasAxiom).toBe(true);
     expect(res.namespaces).toEqual([
+      'ai',
       'auth',
       'billing',
       'expenses',

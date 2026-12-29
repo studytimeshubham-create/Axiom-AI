@@ -971,3 +971,28 @@ export {
   type SyncPushRequest,
   type SyncPushResponse,
 } from '../sync/contracts';
+
+export {
+  AiCapabilitySchema,
+  AiProviderIdSchema,
+  AiSettingsDtoSchema,
+  FailoverSimulationResultSchema,
+  FailoverStepSchema,
+  ProviderHealthResultSchema,
+  SaveAiSettingsInputSchema,
+  TtsLanguageSchema,
+  TtsProviderIdSchema,
+  TtsSynthesizeResultSchema,
+  TtsTestInputSchema,
+  type AiCapability,
+  type AiProviderId,
+  type AiSettingsDto,
+  type FailoverSimulationResult,
+  type FailoverStep,
+  type ProviderHealthResult,
+  type SaveAiSettingsInput,
+  type TtsLanguage,
+  type TtsProviderId,
+  type TtsSynthesizeResult,
+  type TtsTestInput,
+} from '../ai/contracts';

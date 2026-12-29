@@ -91,6 +91,7 @@ export async function runGoogleDesktopOAuthFlow(
 
   const authCode = await new Promise<{ code: string; redirectUri: string }>((resolvePromise, rejectPromise) => {
     let settled = false;
+    let boundRedirectUri = '';
     const server = createServer((req, res) => {
       if (!req.url) return;
       const reqUrl = new URL(req.url, 'http://127.0.0.1');
@@ -120,9 +121,7 @@ export async function runGoogleDesktopOAuthFlow(
       } else if (!code || returnedState !== state) {
         rejectPromise(new Error('Google OAuth callback validation failed (state mismatch).'));
       } else {
-        const addr = server.address();
-        const port = typeof addr === 'object' && addr ? addr.port : 0;
-        resolvePromise({ code, redirectUri: `http://127.0.0.1:${port}/oauth/callback` });
+        resolvePromise({ code, redirectUri: boundRedirectUri });
       }
     });
 
@@ -142,10 +141,10 @@ export async function runGoogleDesktopOAuthFlow(
         rejectPromise(new Error('Failed to bind local OAuth callback port.'));
         return;
       }
-      const redirectUri = `http://127.0.0.1:${addr.port}/oauth/callback`;
+      boundRedirectUri = `http://127.0.0.1:${addr.port}/oauth/callback`;
       const authUrl = new URL(config.authUri);
       authUrl.searchParams.set('client_id', config.clientId);
-      authUrl.searchParams.set('redirect_uri', redirectUri);
+      authUrl.searchParams.set('redirect_uri', boundRedirectUri);
       authUrl.searchParams.set('response_type', 'code');
       authUrl.searchParams.set('scope', 'openid email profile');
       authUrl.searchParams.set('state', state);

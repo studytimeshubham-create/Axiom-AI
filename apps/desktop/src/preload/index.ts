@@ -3,6 +3,8 @@ import { IPC_CHANNELS } from '@axiom/shared/channels';
 import type { GstPeriodReport } from '@axiom/shared';
 import type {
   AdjustStockInput,
+  AiProviderId,
+  AiSettingsDto,
   AllowedSettingKey,
   AttachManualIrnInput,
   CloudLoginInput,
@@ -23,6 +25,7 @@ import type {
   ExportGstr1Input,
   ExportGstr3bInput,
   ExportNicEInvoiceInput,
+  FailoverSimulationResult,
   GstPeriodInput,
   InventorySummaryDto,
   InvoicePdfRequest,
@@ -36,12 +39,14 @@ import type {
   PartyStatementDto,
   PartyWithBalanceDto,
   ProfitAndLossDto,
+  ProviderHealthResult,
   PurchaseDocumentDto,
   PurchaseSummaryDto,
   RecordPaymentInput,
   RoleSessionDto,
   SalesDocumentDto,
   SalesSummaryDto,
+  SaveAiSettingsInput,
   SavePdfResponse,
   SaveWorkspaceInput,
   SearchAutocompleteInput,
@@ -51,6 +56,8 @@ import type {
   SyncNowResultDto,
   SystemHealth,
   ThemeMode,
+  TtsSynthesizeResult,
+  TtsTestInput,
   UnlockWithPinInput,
   UpdateItemInput,
   UpdatePartyInput,
@@ -160,6 +167,13 @@ export interface AxiomBridge {
     logout: () => Promise<CloudSyncStatusDto>;
     syncNow: () => Promise<SyncNowResultDto>;
   };
+  ai: {
+    getConfig: () => Promise<AiSettingsDto>;
+    saveConfig: (input: SaveAiSettingsInput) => Promise<AiSettingsDto>;
+    testProvider: (providerId: AiProviderId) => Promise<ProviderHealthResult>;
+    simulateFailover: () => Promise<FailoverSimulationResult>;
+    testTtsSample: (input: TtsTestInput) => Promise<TtsSynthesizeResult>;
+  };
 }
 
 const axiomBridge: AxiomBridge = {
@@ -259,6 +273,13 @@ const axiomBridge: AxiomBridge = {
     loginGoogle: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_LOGIN_GOOGLE),
     logout: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_LOGOUT),
     syncNow: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_NOW),
+  },
+  ai: {
+    getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.AI_GET_CONFIG),
+    saveConfig: (input) => ipcRenderer.invoke(IPC_CHANNELS.AI_SAVE_CONFIG, input),
+    testProvider: (providerId) => ipcRenderer.invoke(IPC_CHANNELS.AI_TEST_PROVIDER, { providerId }),
+    simulateFailover: () => ipcRenderer.invoke(IPC_CHANNELS.AI_SIMULATE_FAILOVER),
+    testTtsSample: (input) => ipcRenderer.invoke(IPC_CHANNELS.TTS_TEST_SAMPLE, input),
   },
 };
 

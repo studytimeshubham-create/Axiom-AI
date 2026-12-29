@@ -9,6 +9,7 @@ out/
 release/
 build/
 .wrangler/
+dist-worker/
 
 # Environment & Secrets (NEVER commit API keys or Google OAuth credentials)
 .env

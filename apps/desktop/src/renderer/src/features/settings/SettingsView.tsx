@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { KeyRound, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { useUiStore } from '../../store/uiStore';
 import { BusinessProfileForm } from '../workspace/BusinessProfileForm';
+import { AiAndTtsSettingsCard } from './AiAndTtsSettingsCard';
 import { CloudSyncSettingsCard } from './CloudSyncSettingsCard';
 import { RolePinSettingsCard } from './RolePinSettingsCard';
 
@@ -64,11 +65,7 @@ export function SettingsView() {
 
       <CloudSyncSettingsCard />
 
-      <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
-        <KeyRound className="h-5 w-5 text-primary" />
-        <div className="mt-2 text-sm font-semibold text-on-surface">AI &amp; Maya TTS</div>
-        <p className="mt-1 text-xs text-on-surface-variant">Coming in Slice 10</p>
-      </div>
+      <AiAndTtsSettingsCard />
     </div>
   );
 }

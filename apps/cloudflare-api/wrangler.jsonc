@@ -22,17 +22,17 @@
     {
       "binding": "DB",
       "database_name": "axiom-ai-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "caaf8eda-a5e9-436c-8cfd-e9848e77f01a",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "SESSIONS",
-      "id": "00000000000000000000000000000000"
+      "id": "bfb96d6e372e4daa8cecfff39adf1d35"
     }
   ],
   "vars": {
-    "ENVIRONMENT": "development"
+    "ENVIRONMENT": "production"
   }
 }

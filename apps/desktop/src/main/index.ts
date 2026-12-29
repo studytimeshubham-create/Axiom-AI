@@ -5,6 +5,8 @@ import { initDatabase, type DatabaseContext } from './db/database';
 import { LocalBlobStore } from './storage/blobStore';
 import { RoleSessionManager } from './security/roleGuard';
 import { SyncEngine } from './sync/syncEngine';
+import { AIGateway } from './ai/aiGateway';
+import { TTSGateway } from './tts/ttsGateway';
 import { registerIpcHandlers } from './ipc/registerHandlers';
 
 const startedAtMs = Date.now();
@@ -81,12 +83,16 @@ void app.whenReady().then(() => {
       join(app.getAppPath(), 'client_secret.json'),
     ],
   });
+  const aiGateway = new AIGateway(dbCtx);
+  const ttsGateway = new TTSGateway(aiGateway.store);
 
   registerIpcHandlers({
     dbCtx,
     blobStore,
     roleSession,
     syncEngine,
+    aiGateway,
+    ttsGateway,
     appVersion: app.getVersion(),
     startedAtMs,
   });

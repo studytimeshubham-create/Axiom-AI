@@ -18,6 +18,7 @@
     "tests/purchasesAndReports.test.ts",
     "tests/gstExports.test.ts",
     "tests/rolePins.test.ts",
-    "tests/syncConvergence.test.ts"
+    "tests/syncConvergence.test.ts",
+    "tests/aiAndTtsGateway.test.ts"
   ]
 }

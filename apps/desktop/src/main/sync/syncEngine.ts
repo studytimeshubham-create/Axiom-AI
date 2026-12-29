@@ -28,7 +28,7 @@ import {
   runGoogleDesktopOAuthFlow,
 } from './googleOAuth';
 
-const DEFAULT_API_BASE_URL = 'http://127.0.0.1:8787';
+const DEFAULT_API_BASE_URL = 'https://axiom-ai-api.axiom-ai-shubham.workers.dev';
 const PUSH_BATCH_SIZE = 100;
 
 const VAULT_KEYS = {

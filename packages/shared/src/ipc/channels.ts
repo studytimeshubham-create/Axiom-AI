@@ -79,4 +79,10 @@ export const IPC_CHANNELS = {
   SYNC_LOGIN_GOOGLE: 'sync:loginGoogle',
   SYNC_LOGOUT: 'sync:logout',
   SYNC_NOW: 'sync:now',
+
+  AI_GET_CONFIG: 'ai:getConfig',
+  AI_SAVE_CONFIG: 'ai:saveConfig',
+  AI_TEST_PROVIDER: 'ai:testProvider',
+  AI_SIMULATE_FAILOVER: 'ai:simulateFailover',
+  TTS_TEST_SAMPLE: 'tts:testSample',
 } as const;

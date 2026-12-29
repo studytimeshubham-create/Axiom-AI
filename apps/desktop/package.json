@@ -17,6 +17,7 @@
     "@fontsource/noto-sans": "^5.2.6",
     "@fontsource/noto-sans-devanagari": "^5.2.6",
     "@fontsource/noto-sans-gujarati": "^5.2.6",
+    "@google/genai": "^3.12.0",
     "@material/material-color-utilities": "^0.4.0",
     "@radix-ui/react-slot": "^1.2.0",
     "@radix-ui/react-switch": "^1.2.0",
