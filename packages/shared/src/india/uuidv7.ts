@@ -5,7 +5,7 @@
  */
 export function generateUuidV7(nowMs: number = Date.now()): string {
   const bytes = new Uint8Array(16);
-  globalThis.crypto.getRandomValues(bytes);
+  crypto.getRandomValues(bytes);
 
   // 48-bit big-endian Unix timestamp in milliseconds
   const msBig = BigInt(nowMs);
@@ -30,6 +30,51 @@ export function generateUuidV7(nowMs: number = Date.now()): string {
 
 let lastHlcWall = 0;
 let lastHlcCounter = 0;
+
+export interface ParsedHlc {
+  wallMs: number;
+  counter: number;
+  deviceId: string;
+}
+
+export function parseHlc(hlcTs: string): ParsedHlc | null {
+  const parts = hlcTs.split(':');
+  if (parts.length < 3) return null;
+  const wallMs = Number(parts[0]);
+  const counter = Number(parts[1]);
+  const deviceId = parts.slice(2).join(':');
+  if (!Number.isFinite(wallMs) || !Number.isFinite(counter) || !deviceId) return null;
+  return { wallMs, counter, deviceId };
+}
+
+/**
+ * Lexicographically compares two HLC timestamps (`< 0` if a < b, `0` if equal, `> 0` if a > b).
+ */
+export function compareHlc(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+/**
+ * Advances local HLC wall/counter state after observing a remote HLC timestamp,
+ * preserving causal ordering across offline devices.
+ */
+export function observeRemoteHlc(remoteHlc: string, nowMs: number = Date.now()): void {
+  const parsed = parseHlc(remoteHlc);
+  if (!parsed) return;
+  const maxWall = Math.max(nowMs, lastHlcWall, parsed.wallMs);
+  if (maxWall === lastHlcWall && maxWall === parsed.wallMs) {
+    lastHlcCounter = Math.max(lastHlcCounter, parsed.counter) + 1;
+  } else if (maxWall === parsed.wallMs) {
+    lastHlcWall = parsed.wallMs;
+    lastHlcCounter = parsed.counter + 1;
+  } else if (maxWall === lastHlcWall) {
+    lastHlcCounter += 1;
+  } else {
+    lastHlcWall = maxWall;
+    lastHlcCounter = 0;
+  }
+}
 
 /**
  * Generates a monotonic Hybrid Logical Clock string: "<wall_ms_padded>:<counter_4>:<device_id>".

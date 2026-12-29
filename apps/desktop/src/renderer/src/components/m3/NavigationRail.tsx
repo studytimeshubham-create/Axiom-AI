@@ -1,14 +1,17 @@
 import type { ComponentType } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {
   BookOpen,
+  Cloud,
+  CloudOff,
   FileSpreadsheet,
   HardDrive,
   LayoutDashboard,
   Menu,
   Package,
   ReceiptIndianRupee,
+  RefreshCw,
   ScanText,
   Settings,
   ShoppingBag,
@@ -54,6 +57,7 @@ function AxiomMark() {
 }
 
 export function NavigationRail() {
+  const queryClient = useQueryClient();
   const { activeRoute, setActiveRoute, navExpanded, toggleNavExpanded } = useUiStore();
 
   const { data: workspace } = useQuery({
@@ -65,6 +69,19 @@ export function NavigationRail() {
     queryKey: ['inventory', 'summary'],
     queryFn: () => window.axiom.inventory.getSummary(),
     enabled: Boolean(workspace),
+  });
+
+  const { data: syncStatus } = useQuery({
+    queryKey: ['sync', 'status'],
+    queryFn: () => window.axiom.sync.getStatus(),
+    refetchInterval: 30_000,
+  });
+
+  const syncNowMutation = useMutation({
+    mutationFn: () => window.axiom.sync.syncNow(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries();
+    },
   });
 
   const hideGstModule = workspace?.taxpayerType === 'UNREGISTERED';
@@ -203,22 +220,77 @@ export function NavigationRail() {
           })}
         </nav>
 
-        {/* Bottom Offline-First Status Pill */}
+        {/* Bottom Offline-First & Cloud Sync Status Pill */}
         <div className="border-t border-outline-variant p-3">
-          <div
-            className={`flex items-center rounded-xl bg-surface-container-high text-xs text-on-surface-variant ${
-              navExpanded ? 'gap-2.5 px-3 py-2' : 'justify-center p-2'
-            }`}
-            title="Offline-First: Local SQLite WAL + Local Blob Fallback"
-          >
-            <HardDrive className="h-4 w-4 shrink-0 text-receivable" />
-            {navExpanded && (
-              <div className="min-w-0">
-                <div className="truncate font-medium text-on-surface">Offline Ready</div>
-                <div className="truncate text-[11px]">Local SQLite WAL</div>
-              </div>
-            )}
-          </div>
+          {(() => {
+            const signedIn = Boolean(syncStatus?.signedIn);
+            const pending = syncStatus?.pendingOutboxCount ?? 0;
+            const isSyncing = syncNowMutation.isPending || syncStatus?.status === 'SYNCING';
+            const isOffline = syncStatus?.status === 'OFFLINE' || syncStatus?.status === 'ERROR';
+
+            let primaryLabel = 'Offline Ready';
+            let secondaryLabel = pending > 0 ? `Local SQLite • ${pending} queued` : 'Local SQLite WAL';
+            let Icon = HardDrive;
+            let iconColor = 'text-receivable';
+
+            if (signedIn) {
+              if (isSyncing) {
+                primaryLabel = 'Syncing...';
+                secondaryLabel = `${pending} pending`;
+                Icon = RefreshCw;
+                iconColor = 'text-primary animate-spin';
+              } else if (isOffline) {
+                primaryLabel = 'Offline';
+                secondaryLabel = pending > 0 ? `${pending} pending sync` : 'Will retry on reconnect';
+                Icon = CloudOff;
+                iconColor = 'text-warning';
+              } else {
+                const minsAgo = syncStatus?.lastSyncedAt
+                  ? Math.max(0, Math.floor((Date.now() - syncStatus.lastSyncedAt) / 60_000))
+                  : null;
+                primaryLabel =
+                  minsAgo === null
+                    ? 'Cloud Ready'
+                    : minsAgo === 0
+                      ? 'Synced • now'
+                      : `Synced • ${minsAgo}m ago`;
+                secondaryLabel =
+                  pending > 0 ? `${pending} pending` : syncStatus?.userEmail ?? 'Cloudflare D1';
+                Icon = Cloud;
+                iconColor = 'text-receivable';
+              }
+            }
+
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  if (signedIn) {
+                    syncNowMutation.mutate();
+                  } else {
+                    setActiveRoute('settings');
+                  }
+                }}
+                disabled={isSyncing}
+                className={`flex w-full items-center rounded-xl bg-surface-container-high text-left text-xs text-on-surface-variant transition-colors hover:bg-surface-container-highest ${
+                  navExpanded ? 'gap-2.5 px-3 py-2' : 'justify-center p-2'
+                }`}
+                title={
+                  signedIn
+                    ? `${primaryLabel} (${secondaryLabel}) — Click to Sync Now`
+                    : 'Offline-First SQLite WAL — Click to configure Cloudflare D1 Sync'
+                }
+              >
+                <Icon className={`h-4 w-4 shrink-0 ${iconColor}`} />
+                {navExpanded && (
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium text-on-surface">{primaryLabel}</div>
+                    <div className="truncate text-[11px]">{secondaryLabel}</div>
+                  </div>
+                )}
+              </button>
+            );
+          })()}
         </div>
       </aside>
     </Tooltip.Provider>

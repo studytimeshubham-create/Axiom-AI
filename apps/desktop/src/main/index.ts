@@ -4,6 +4,7 @@ import { app, BrowserWindow, session } from 'electron';
 import { initDatabase, type DatabaseContext } from './db/database';
 import { LocalBlobStore } from './storage/blobStore';
 import { RoleSessionManager } from './security/roleGuard';
+import { SyncEngine } from './sync/syncEngine';
 import { registerIpcHandlers } from './ipc/registerHandlers';
 
 const startedAtMs = Date.now();
@@ -74,11 +75,18 @@ void app.whenReady().then(() => {
   dbCtx = initDatabase(dbPath);
   const blobStore = new LocalBlobStore(blobsDir);
   const roleSession = new RoleSessionManager(dbCtx);
+  const syncEngine = new SyncEngine(dbCtx, {
+    extraOAuthSearchPaths: [
+      join(userDataDir, 'client_secret.json'),
+      join(app.getAppPath(), 'client_secret.json'),
+    ],
+  });
 
   registerIpcHandlers({
     dbCtx,
     blobStore,
     roleSession,
+    syncEngine,
     appVersion: app.getVersion(),
     startedAtMs,
   });

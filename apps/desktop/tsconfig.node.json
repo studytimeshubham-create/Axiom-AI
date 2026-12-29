@@ -5,6 +5,7 @@
     "types": ["node"]
   },
   "include": [
+    "../cloudflare-api/worker-configuration.d.ts",
     "electron.vite.config.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
@@ -16,6 +17,7 @@
     "tests/preloadSandbox.test.ts",
     "tests/purchasesAndReports.test.ts",
     "tests/gstExports.test.ts",
-    "tests/rolePins.test.ts"
+    "tests/rolePins.test.ts",
+    "tests/syncConvergence.test.ts"
   ]
 }

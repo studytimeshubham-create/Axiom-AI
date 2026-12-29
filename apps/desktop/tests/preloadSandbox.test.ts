@@ -65,6 +65,7 @@ describe('Sandboxed Electron Preload Bridge', () => {
       'pdf',
       'purchases',
       'reports',
+      'sync',
       'system',
       'workspace',
     ]);

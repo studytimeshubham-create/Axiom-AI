@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Cloud, KeyRound, Moon, Sun } from 'lucide-react';
+import { KeyRound, Moon, Sun } from 'lucide-react';
 import { useUiStore } from '../../store/uiStore';
 import { BusinessProfileForm } from '../workspace/BusinessProfileForm';
+import { CloudSyncSettingsCard } from './CloudSyncSettingsCard';
 import { RolePinSettingsCard } from './RolePinSettingsCard';
 
 export function SettingsView() {
@@ -61,17 +62,12 @@ export function SettingsView() {
 
       <RolePinSettingsCard />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
-          <Cloud className="h-5 w-5 text-primary" />
-          <div className="mt-2 text-sm font-semibold text-on-surface">Cloudflare D1 Sync</div>
-          <p className="mt-1 text-xs text-on-surface-variant">Coming in Slice 9</p>
-        </div>
-        <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
-          <KeyRound className="h-5 w-5 text-primary" />
-          <div className="mt-2 text-sm font-semibold text-on-surface">AI &amp; Maya TTS</div>
-          <p className="mt-1 text-xs text-on-surface-variant">Coming in Slice 10</p>
-        </div>
+      <CloudSyncSettingsCard />
+
+      <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
+        <KeyRound className="h-5 w-5 text-primary" />
+        <div className="mt-2 text-sm font-semibold text-on-surface">AI &amp; Maya TTS</div>
+        <p className="mt-1 text-xs text-on-surface-variant">Coming in Slice 10</p>
       </div>
     </div>
   );

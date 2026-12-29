@@ -10,6 +10,8 @@ export const AllowedSettingKeySchema = z.enum([
   'theme_mode',
   'nav_expanded',
   'idle_lock_minutes',
+  'cloud_api_url',
+  'device_series_suffix',
 ]);
 export type AllowedSettingKey = z.infer<typeof AllowedSettingKeySchema>;
 
@@ -20,7 +22,12 @@ export type GetSettingInput = z.infer<typeof GetSettingInputSchema>;
 
 export const SetSettingInputSchema = z.object({
   key: AllowedSettingKeySchema,
-  value: z.union([ThemeModeSchema, z.boolean(), z.number().int().min(0).max(240)]),
+  value: z.union([
+    ThemeModeSchema,
+    z.boolean(),
+    z.number().int().min(0).max(240),
+    z.string().max(300),
+  ]),
 });
 export type SetSettingInput = z.infer<typeof SetSettingInputSchema>;
 
@@ -920,3 +927,47 @@ export const RoleSessionDtoSchema = z.object({
   lockoutRemainingMs: z.number().int().min(0),
 });
 export type RoleSessionDto = z.infer<typeof RoleSessionDtoSchema>;
+
+/* ─────────────────────────── Slice 9: Cloud Sync IPC Config ─────────────────────────── */
+
+export const SyncConfigureInputSchema = z.object({
+  apiBaseUrl: z
+    .string()
+    .trim()
+    .url('Enter a valid Cloudflare Worker URL (https://... or http://127.0.0.1:8787)')
+    .optional(),
+  deviceSeriesSuffix: z
+    .string()
+    .trim()
+    .max(8, 'Series suffix must be 8 characters or fewer')
+    .regex(/^[A-Za-z0-9]*$/, 'Series suffix may only contain letters and digits')
+    .optional(),
+});
+export type SyncConfigureInput = z.infer<typeof SyncConfigureInputSchema>;
+
+export {
+  CloudAuthResponseSchema,
+  CloudGoogleAuthInputSchema,
+  CloudLoginInputSchema,
+  CloudRefreshInputSchema,
+  CloudRegisterInputSchema,
+  CloudSyncStatusDtoSchema,
+  CloudUserDtoSchema,
+  SyncNowResultDtoSchema,
+  SyncOpSchema,
+  SyncPullResponseSchema,
+  SyncPushRequestSchema,
+  SyncPushResponseSchema,
+  type CloudAuthResponse,
+  type CloudGoogleAuthInput,
+  type CloudLoginInput,
+  type CloudRefreshInput,
+  type CloudRegisterInput,
+  type CloudSyncStatusDto,
+  type CloudUserDto,
+  type SyncNowResultDto,
+  type SyncOp,
+  type SyncPullResponse,
+  type SyncPushRequest,
+  type SyncPushResponse,
+} from '../sync/contracts';

@@ -8,3 +8,4 @@ export * from './india/amountInWords';
 export * from './india/upi';
 export * from './gst/taxEngine';
 export * from './gst/compliance';
+export * from './sync/contracts';

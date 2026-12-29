@@ -445,3 +445,27 @@ export const localPinProfiles = sqliteTable(
 );
 
 export type LocalPinProfileRow = typeof localPinProfiles.$inferSelect;
+
+/* ─────────────────────────── Slice 9: Local Sync Outbox & Control ─────────────────────────── */
+
+export const syncControl = sqliteTable('sync_control', {
+  id: integer('id').primaryKey(), // Always 1
+  isApplying: integer('is_applying').notNull().default(0), // 1 while applying pulled remote ops
+});
+
+export const syncOutbox = sqliteTable(
+  'sync_outbox',
+  {
+    seqId: integer('seq_id').primaryKey({ autoIncrement: true }),
+    entityTable: text('entity_table').notNull(),
+    entityId: text('entity_id').notNull(),
+    operation: text('operation').notNull(), // UPSERT | APPEND
+    payloadJson: text('payload_json').notNull(),
+    hlcTs: text('hlc_ts').notNull(),
+    createdAt: integer('created_at').notNull(),
+    syncedAt: integer('synced_at'),
+  },
+  (table) => [index('idx_sync_outbox_unsynced').on(table.syncedAt, table.seqId)],
+);
+
+export type SyncOutboxRow = typeof syncOutbox.$inferSelect;

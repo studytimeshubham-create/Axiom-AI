@@ -5,6 +5,9 @@ import type {
   AdjustStockInput,
   AllowedSettingKey,
   AttachManualIrnInput,
+  CloudLoginInput,
+  CloudRegisterInput,
+  CloudSyncStatusDto,
   ConfigurePinsInput,
   ConvertEstimateInput,
   CreateExpenseInput,
@@ -44,6 +47,8 @@ import type {
   SearchAutocompleteInput,
   SettleInvoicePaymentInput,
   StockMovementDto,
+  SyncConfigureInput,
+  SyncNowResultDto,
   SystemHealth,
   ThemeMode,
   UnlockWithPinInput,
@@ -146,6 +151,15 @@ export interface AxiomBridge {
     exportNicEInvoice: (input: ExportNicEInvoiceInput) => Promise<ExportFileResult>;
     attachManualIrn: (input: AttachManualIrnInput) => Promise<SalesDocumentDto>;
   };
+  sync: {
+    getStatus: () => Promise<CloudSyncStatusDto>;
+    configure: (input: SyncConfigureInput) => Promise<CloudSyncStatusDto>;
+    register: (input: CloudRegisterInput) => Promise<CloudSyncStatusDto>;
+    login: (input: CloudLoginInput) => Promise<CloudSyncStatusDto>;
+    loginGoogle: () => Promise<CloudSyncStatusDto>;
+    logout: () => Promise<CloudSyncStatusDto>;
+    syncNow: () => Promise<SyncNowResultDto>;
+  };
 }
 
 const axiomBridge: AxiomBridge = {
@@ -236,6 +250,15 @@ const axiomBridge: AxiomBridge = {
     exportGstr3b: (input) => ipcRenderer.invoke(IPC_CHANNELS.GST_EXPORT_GSTR3B, input),
     exportNicEInvoice: (input) => ipcRenderer.invoke(IPC_CHANNELS.GST_EXPORT_NIC_EINVOICE, input),
     attachManualIrn: (input) => ipcRenderer.invoke(IPC_CHANNELS.GST_ATTACH_MANUAL_IRN, input),
+  },
+  sync: {
+    getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_GET_STATUS),
+    configure: (input) => ipcRenderer.invoke(IPC_CHANNELS.SYNC_CONFIGURE, input),
+    register: (input) => ipcRenderer.invoke(IPC_CHANNELS.SYNC_REGISTER, input),
+    login: (input) => ipcRenderer.invoke(IPC_CHANNELS.SYNC_LOGIN, input),
+    loginGoogle: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_LOGIN_GOOGLE),
+    logout: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_LOGOUT),
+    syncNow: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_NOW),
   },
 };
 

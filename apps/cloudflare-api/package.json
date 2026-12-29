@@ -3,9 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Cloudflare Workers + D1 + KV sync & auth backend for Axiom AI (implemented in Slice 9)",
+  "description": "Cloudflare Workers + D1 + KV sync & auth backend for Axiom AI",
   "scripts": {
+    "dev": "wrangler dev",
+    "types": "wrangler types",
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "db:migrate:local": "wrangler d1 migrations apply axiom-ai-db --local",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@axiom/shared": "*",
+    "hono": "^5.0.6",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261225.1",
+    "wrangler": "^4.177.0"
   }
 }

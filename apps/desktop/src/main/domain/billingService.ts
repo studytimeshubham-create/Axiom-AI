@@ -23,7 +23,7 @@ import {
   type SettleInvoicePaymentInput,
   type VoidSalesDocumentInput,
 } from '@axiom/shared';
-import type { DatabaseContext } from '../db/database';
+import { getLocalSetting, type DatabaseContext } from '../db/database';
 import { requireActiveWorkspace } from './workspaceService';
 import {
   postJournalEntryInTx,
@@ -67,7 +67,12 @@ function nextDocNumberInTx(
     CREDIT_NOTE: 'CN',
     DEBIT_NOTE: 'DN',
   };
-  return `${prefixMap[docType]}/${shortFy}/${String(nextSeq).padStart(4, '0')}`;
+  const rawSuffix = getLocalSetting<string>(dbCtx.db, 'device_series_suffix') ?? '';
+  const suffix = rawSuffix.trim().replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const seqFormatted = String(nextSeq).padStart(4, '0');
+  return suffix
+    ? `${prefixMap[docType]}/${shortFy}/${suffix}-${seqFormatted}`
+    : `${prefixMap[docType]}/${shortFy}/${seqFormatted}`;
 }
 
 function hydrateSalesDocument(dbCtx: DatabaseContext, docId: string): SalesDocumentDto {

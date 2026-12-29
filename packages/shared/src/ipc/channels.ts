@@ -71,4 +71,12 @@ export const IPC_CHANNELS = {
   AUTH_UNLOCK_WITH_PIN: 'auth:unlockWithPin',
   AUTH_LOCK: 'auth:lock',
   AUTH_SET_IDLE_LOCK_MINUTES: 'auth:setIdleLockMinutes',
+
+  SYNC_GET_STATUS: 'sync:getStatus',
+  SYNC_CONFIGURE: 'sync:configure',
+  SYNC_REGISTER: 'sync:register',
+  SYNC_LOGIN: 'sync:login',
+  SYNC_LOGIN_GOOGLE: 'sync:loginGoogle',
+  SYNC_LOGOUT: 'sync:logout',
+  SYNC_NOW: 'sync:now',
 } as const;

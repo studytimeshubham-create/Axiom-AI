@@ -6,6 +6,8 @@ import {
   SystemHealthSchema,
   type AdjustStockInput,
   type AttachManualIrnInput,
+  type CloudLoginInput,
+  type CloudRegisterInput,
   type ConfigurePinsInput,
   type ConvertEstimateInput,
   type CreateExpenseInput,
@@ -28,6 +30,7 @@ import {
   type SaveWorkspaceInput,
   type SearchAutocompleteInput,
   type SettleInvoicePaymentInput,
+  type SyncConfigureInput,
   type UnlockWithPinInput,
   type UpdateItemInput,
   type UpdatePartyInput,
@@ -39,6 +42,7 @@ import {
 import { getLocalSetting, setLocalSetting, type DatabaseContext } from '../db/database';
 import type { BlobStorageAdapter } from '../storage/blobStore';
 import { RoleSessionManager } from '../security/roleGuard';
+import { SyncEngine } from '../sync/syncEngine';
 import {
   getActiveWorkspace,
   getWorkspaceLogoDataUrl,
@@ -109,6 +113,7 @@ export interface HandlerDeps {
   dbCtx: DatabaseContext;
   blobStore: BlobStorageAdapter;
   roleSession: RoleSessionManager;
+  syncEngine?: SyncEngine;
   appVersion: string;
   startedAtMs: number;
 }
@@ -123,6 +128,7 @@ export function createIpcHandlerMap({
   dbCtx,
   blobStore,
   roleSession,
+  syncEngine = new SyncEngine(dbCtx),
   appVersion,
   startedAtMs,
 }: HandlerDeps): IpcHandlerMap {
@@ -467,6 +473,39 @@ export function createIpcHandlerMap({
     [IPC_CHANNELS.GST_ATTACH_MANUAL_IRN]: (rawInput) => {
       roleSession.requireOwnerRole('attach manual IRN details');
       return attachManualIrn(dbCtx, rawInput as AttachManualIrnInput);
+    },
+
+    /* ── Cloud Auth & Bidirectional HLC Sync (Config/Auth = Owner Only; Sync Trigger = Unlocked) ── */
+    [IPC_CHANNELS.SYNC_GET_STATUS]: () => syncEngine.getStatus(),
+
+    [IPC_CHANNELS.SYNC_CONFIGURE]: (rawInput) => {
+      roleSession.requireOwnerRole('configure Cloud Sync or device invoice suffix');
+      return syncEngine.configure(rawInput as SyncConfigureInput);
+    },
+
+    [IPC_CHANNELS.SYNC_REGISTER]: (rawInput) => {
+      roleSession.requireOwnerRole('register a Cloud Sync account');
+      return syncEngine.register(rawInput as CloudRegisterInput);
+    },
+
+    [IPC_CHANNELS.SYNC_LOGIN]: (rawInput) => {
+      roleSession.requireOwnerRole('sign in to Cloud Sync');
+      return syncEngine.login(rawInput as CloudLoginInput);
+    },
+
+    [IPC_CHANNELS.SYNC_LOGIN_GOOGLE]: () => {
+      roleSession.requireOwnerRole('sign in to Cloud Sync with Google');
+      return syncEngine.loginWithGoogleInteractive();
+    },
+
+    [IPC_CHANNELS.SYNC_LOGOUT]: () => {
+      roleSession.requireOwnerRole('sign out of Cloud Sync');
+      return syncEngine.logout();
+    },
+
+    [IPC_CHANNELS.SYNC_NOW]: () => {
+      roleSession.requireUnlocked();
+      return syncEngine.syncNow();
     },
   };
 }

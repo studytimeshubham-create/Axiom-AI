@@ -37,6 +37,7 @@ describe('Local SQLite WAL & Drizzle Migrations', () => {
         '0004_sales_documents',
         '0005_purchases_and_expenses',
         '0006_local_role_pins',
+        '0007_sync_outbox_and_cloud',
       ]);
       expect(first.deviceId).toMatch(/^dev_/);
 
@@ -60,6 +61,7 @@ describe('Local SQLite WAL & Drizzle Migrations', () => {
         '0004_sales_documents',
         '0005_purchases_and_expenses',
         '0006_local_role_pins',
+        '0007_sync_outbox_and_cloud',
       ]);
       expect(second.deviceId).toBe(first.deviceId);
       expect(getLocalSetting<string>(second.db, 'theme_mode')).toBe('light');
